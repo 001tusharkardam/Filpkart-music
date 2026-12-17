@@ -137,12 +137,18 @@ function MainContent() {
                     type="playlists"
                     title="Your Playlists & Saved Collections"
                   />
-                  <SongList
-                    songs={queue}
-                    title="Active Up Next Queue"
-                    keepQueue={true}
-                    queueLabel="Library Queue"
-                  />
+                  {queue.length > 0 ? (
+                    <SongList
+                      songs={queue}
+                      title="Active Up Next Queue"
+                      keepQueue={true}
+                      queueLabel="Library Queue"
+                    />
+                  ) : (
+                    <div className="empty-state">
+                      <p>No active queue yet. Play any song and your related tracks queue will build here automatically!</p>
+                    </div>
+                  )}
                 </div>
               )}
 

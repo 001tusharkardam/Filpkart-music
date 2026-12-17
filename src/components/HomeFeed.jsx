@@ -51,7 +51,7 @@ export default function HomeFeed({ onOpenPlaylist }) {
   };
 
   const moodChips = [
-    { label: '✨ All Tracks', mood: 'All' },
+    { label: '✨ Recently Played', mood: 'All' },
     { label: '🔥 Trending Hits', mood: 'Trending' },
     { label: '💖 Bollywood Romance', mood: 'Romance' },
     { label: '⚡ Punjabi Pop', mood: 'Punjabi' },
@@ -59,8 +59,12 @@ export default function HomeFeed({ onOpenPlaylist }) {
     { label: '🎧 Global Synth & Pop', mood: 'Global' }
   ];
 
-  // Mood-filtered Quick Picks directly inside HomeFeed without jarring page jumps
+  // For 'All' mode, strictly display ONLY the actual songs the user has played (zero pre-saved dummy songs!)
+  // For mood filter tabs, display live mood tracks for discovery
   const quickPicksTracks = useMemo(() => {
+    if (activeMood === 'All') {
+      return (history || []).slice(0, 6);
+    }
     if (activeMood === 'Trending') return TRENDING_HITS;
     if (activeMood === 'Romance') return BOLLYWOOD_SPECIAL;
     if (activeMood === 'Punjabi') {
@@ -79,15 +83,8 @@ export default function HomeFeed({ onOpenPlaylist }) {
     if (activeMood === 'Global') {
       return LOCAL_CATALOG.filter(t => t.language === 'english').slice(0, 6);
     }
-    return [
-      LOCAL_CATALOG[0],
-      LOCAL_CATALOG[1],
-      LOCAL_CATALOG[2],
-      LOCAL_CATALOG[20],
-      LOCAL_CATALOG[13],
-      LOCAL_CATALOG[6]
-    ];
-  }, [activeMood]);
+    return (history || []).slice(0, 6);
+  }, [activeMood, history]);
 
   const featuredSpotlights = [
     {
@@ -196,38 +193,18 @@ export default function HomeFeed({ onOpenPlaylist }) {
         ))}
       </div>
 
-      {/* Mood-Matched Quick 6-Tile Grid (Every click plays Related Radio!) */}
-      <div className="quick-tiles-grid">
-        {quickPicksTracks.map((track, idx) => {
-          const isCurrent = currentTrack?.id === track.id;
-          const isCurrentPlaying = isCurrent && isPlaying;
+      {/* User's Real Listening Grid (Shows exact songs user played, or Mood Picks when filtered) */}
+      {quickPicksTracks.length > 0 ? (
+        <div className="quick-tiles-grid">
+          {quickPicksTracks.map((track, idx) => {
+            const isCurrent = currentTrack?.id === track.id;
+            const isCurrentPlaying = isCurrent && isPlaying;
 
-          return (
-            <div
-              key={track.id || idx}
-              className={`quick-tile-card ${isCurrent ? 'active-quick-tile' : ''}`}
-              onClick={() => {
-                if (isCurrent) {
-                  togglePlay();
-                } else {
-                  playTrack(track);
-                }
-              }}
-            >
-              <img
-                src={track.artwork || FALLBACK_ART}
-                onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
-                alt={track.title}
-                className="quick-tile-thumb"
-              />
-              <div className="quick-tile-info">
-                <span className="quick-tile-title">{track.title}</span>
-                <span className="quick-tile-artist">{track.artist}</span>
-              </div>
-              <button
-                className={`quick-tile-play-btn ${isCurrentPlaying ? 'tile-playing' : ''}`}
-                onClick={(e) => {
-                  e.stopPropagation();
+            return (
+              <div
+                key={`${track.id || idx}-${idx}`}
+                className={`quick-tile-card ${isCurrent ? 'active-quick-tile' : ''}`}
+                onClick={() => {
                   if (isCurrent) {
                     togglePlay();
                   } else {
@@ -235,16 +212,43 @@ export default function HomeFeed({ onOpenPlaylist }) {
                   }
                 }}
               >
-                {isCurrentPlaying ? (
-                  <Pause size={18} fill="currentColor" />
-                ) : (
-                  <Play size={18} fill="currentColor" className="play-icon-offset" />
-                )}
-              </button>
-            </div>
-          );
-        })}
-      </div>
+                <img
+                  src={track.artwork || FALLBACK_ART}
+                  onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                  alt={track.title}
+                  className="quick-tile-thumb"
+                />
+                <div className="quick-tile-info">
+                  <span className="quick-tile-title">{track.title}</span>
+                  <span className="quick-tile-artist">{track.artist}</span>
+                </div>
+                <button
+                  className={`quick-tile-play-btn ${isCurrentPlaying ? 'tile-playing' : ''}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (isCurrent) {
+                      togglePlay();
+                    } else {
+                      playTrack(track);
+                    }
+                  }}
+                >
+                  {isCurrentPlaying ? (
+                    <Pause size={18} fill="currentColor" />
+                  ) : (
+                    <Play size={18} fill="currentColor" className="play-icon-offset" />
+                  )}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="quick-empty-hint glass-panel">
+          <Sparkles size={16} color="var(--flipkart-yellow)" />
+          <span>Play any song below or search above — every track you listen to will appear here automatically.</span>
+        </div>
+      )}
 
       {/* Dynamic Featured Hero Spotlight */}
       <div className="hero-banner glass-panel">
