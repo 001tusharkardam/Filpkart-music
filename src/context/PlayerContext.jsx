@@ -183,6 +183,8 @@ export function PlayerProvider({ children }) {
   const playRequestIdRef = useRef(0);
   const searchRequestIdRef = useRef(0);
   const radioFetchSeedRef = useRef(null);
+  const isSwitchingTrackRef = useRef(false);
+  const lastPositionSyncAtRef = useRef(0);
   const pendingResumeTimeRef = useRef(
     initialSession?.track && Number(initialSession.currentTime) > 0
       ? Number(initialSession.currentTime)
@@ -214,15 +216,75 @@ export function PlayerProvider({ children }) {
     }
   }, []);
 
-  // Preload restored last-played track metadata on initial mount without autoplaying
+  const syncMediaSessionMetadata = useCallback((track, stateOverride = null) => {
+    if (typeof window === 'undefined' || !('mediaSession' in navigator) || !track) return;
+    try {
+      const artUrl = track.artwork || LOCAL_CATALOG[0]?.artwork || '';
+      const artworkList = artUrl
+        ? [
+            { src: artUrl, sizes: '512x512' },
+            { src: artUrl, sizes: '256x256' },
+            { src: artUrl, sizes: '128x128' }
+          ]
+        : [];
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title || 'Unknown Track',
+        artist: track.artist || 'Flipkart Music',
+        album: track.album || 'Flipkart Music',
+        artwork: artworkList
+      });
+      if (stateOverride) {
+        navigator.mediaSession.playbackState = stateOverride;
+      }
+    } catch {
+      // ignore unsupported mediaSession browsers
+    }
+  }, []);
+
+  const syncMediaSessionPosition = useCallback((posSeconds, durSeconds, rate = playbackRateRef.current) => {
+    if (typeof window === 'undefined' || !('mediaSession' in navigator)) return;
+    if (typeof navigator.mediaSession.setPositionState !== 'function') return;
+    try {
+      const safeDur = Number(durSeconds);
+      if (!safeDur || !Number.isFinite(safeDur) || safeDur <= 0) return;
+      const safePos = Math.max(0, Math.min(Number(posSeconds) || 0, safeDur));
+      navigator.mediaSession.setPositionState({
+        duration: safeDur,
+        playbackRate: rate || 1,
+        position: safePos
+      });
+    } catch {
+      // ignore invalid range during transition
+    }
+  }, []);
+
+  // Pre-warm upcoming track artworks in browser image cache so notification switches are instant without white flashes
+  useEffect(() => {
+    if (typeof Image === 'undefined' || !Array.isArray(queue) || queue.length === 0) return;
+    const upcoming = [queue[currentIndex], queue[currentIndex + 1], queue[currentIndex + 2]].filter(Boolean);
+    upcoming.forEach(item => {
+      if (item.artwork) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = item.artwork;
+      }
+    });
+  }, [queue, currentIndex]);
+
+  // Preload restored last-played track metadata + OS MediaSession on initial mount without autoplaying
   useEffect(() => {
     const audio = audioRef.current;
-    if (initialSession?.track?.audioUrl && (!audio.src || audio.src === '' || audio.src === 'about:blank')) {
-      audio.src = initialSession.track.audioUrl;
-      audio.preload = 'metadata';
-      audio.load();
+    audio.preload = 'auto';
+    if (initialSession?.track) {
+      syncMediaSessionMetadata(initialSession.track, 'paused');
+      syncMediaSessionPosition(Number(initialSession.currentTime) || 0, durationRef.current, 1);
+      if (initialSession.track.audioUrl && (!audio.src || audio.src === '' || audio.src === 'about:blank')) {
+        audio.src = initialSession.track.audioUrl;
+        audio.preload = 'metadata';
+        audio.load();
+      }
     }
-  }, [initialSession]);
+  }, [initialSession, syncMediaSessionMetadata, syncMediaSessionPosition]);
 
   const showToast = useCallback((msg) => {
     setToastMessage(msg);
@@ -257,13 +319,20 @@ export function PlayerProvider({ children }) {
     const audio = audioRef.current;
     const requestId = ++playRequestIdRef.current;
 
+    // Keep OS AudioFocus & MediaSession alive across track transitions (never call audio.pause()/audio.load() here)
+    isSwitchingTrackRef.current = true;
+
     // Switching to audio playback cleanly exits broken/silent video overlay state
     setPlayerMediaMode('song');
     pendingResumeTimeRef.current = null;
 
-    audio.pause();
     setCurrentTime(0);
     currentTimeRef.current = 0;
+
+    // Update OS lockscreen / notification metadata IMMEDIATELY before swapping stream
+    const nextDur = track.durationMs ? Math.floor(track.durationMs / 1000) : durationRef.current;
+    syncMediaSessionMetadata(track, 'playing');
+    syncMediaSessionPosition(0, nextDur > 0 ? nextDur : 210, playbackRateRef.current);
 
     // Record track in session anti-repeat memory
     recordPlayedTrack(track);
@@ -348,7 +417,6 @@ export function PlayerProvider({ children }) {
       src = fallbackRelated[0]?.audioUrl || LOCAL_CATALOG[0].audioUrl;
     }
 
-    const nextDur = track.durationMs ? Math.floor(track.durationMs / 1000) : durationRef.current;
     if (track.durationMs) {
       setDuration(nextDur);
       durationRef.current = nextDur;
@@ -364,43 +432,47 @@ export function PlayerProvider({ children }) {
       isPlaylistQueue: savedIsPlaylist
     });
 
+    // Swap src directly without audio.pause() or audio.load() so Chrome Android keeps notification active
+    audio.preload = 'auto';
     audio.src = src;
     audio.playbackRate = playbackRateRef.current;
-    audio.load();
     setIsBuffering(true);
+    setIsPlaying(true);
+    isPlayingRef.current = true;
 
     const playPromise = audio.play();
     if (playPromise !== undefined) {
       playPromise
         .then(() => {
           if (playRequestIdRef.current !== requestId) return;
+          isSwitchingTrackRef.current = false;
           setIsPlaying(true);
+          isPlayingRef.current = true;
           setIsBuffering(false);
+          syncMediaSessionMetadata(track, 'playing');
+          const liveDur = (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0)
+            ? audio.duration
+            : nextDur;
+          syncMediaSessionPosition(audio.currentTime || 0, liveDur, playbackRateRef.current);
         })
         .catch(err => {
           if (playRequestIdRef.current !== requestId) return;
-          if (err.name !== 'AbortError') {
-            console.warn('Playback paused/blocked:', err.message);
-          }
+          if (err.name === 'AbortError') return;
+          isSwitchingTrackRef.current = false;
+          console.warn('Playback paused/blocked:', err.message);
           setIsPlaying(false);
+          isPlayingRef.current = false;
           setIsBuffering(false);
+          if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+            try {
+              navigator.mediaSession.playbackState = 'paused';
+            } catch {
+              // ignore
+            }
+          }
         });
     }
-
-    // OS MediaSession metadata sync
-    if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
-      try {
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: track.title,
-          artist: track.artist,
-          album: track.album || 'Flipkart Music',
-          artwork: [{ src: track.artwork, sizes: '512x512', type: 'image/jpeg' }]
-        });
-      } catch {
-        // ignore unsupported browsers
-      }
-    }
-  }, [persistLastSession, recordPlayedTrack]);
+  }, [persistLastSession, recordPlayedTrack, syncMediaSessionMetadata, syncMediaSessionPosition]);
 
   // Helper to fetch & upgrade queue with live JioSaavn Related Songs (without repeating!)
   useEffect(() => {
@@ -624,9 +696,10 @@ export function PlayerProvider({ children }) {
       }
       setCurrentTime(safeTime);
       currentTimeRef.current = safeTime;
+      syncMediaSessionPosition(safeTime, liveDuration, playbackRateRef.current);
       persistLastSession({ currentTime: safeTime });
     }
-  }, [persistLastSession]);
+  }, [persistLastSession, syncMediaSessionPosition]);
 
   const handlePrevTrack = useCallback(() => {
     const curQueue = queueRef.current;
@@ -643,35 +716,64 @@ export function PlayerProvider({ children }) {
     playTrack(curQueue[prevIdx], null, { fromQueue: true, queueIndex: prevIdx });
   }, [playTrack, seekTo]);
 
-  const togglePlay = useCallback(() => {
+  const resumePlayback = useCallback(() => {
     const audio = audioRef.current;
     const track = currentTrackRef.current;
     if (!track) return;
 
-    if (isPlayingRef.current) {
-      audio.pause();
-      setIsPlaying(false);
-    } else {
-      // Switching back to Song mode if user hits play while Video iframe was open
-      setPlayerMediaMode('song');
+    setPlayerMediaMode('song');
+    syncMediaSessionMetadata(track, 'playing');
 
-      if (!audio.src || audio.src === '' || audio.src === 'about:blank') {
-        audio.src = track.audioUrl || LOCAL_CATALOG[0].audioUrl;
-        audio.load();
-      }
-      const p = audio.play();
-      if (p !== undefined) {
-        p.then(() => {
-          setIsPlaying(true);
-        }).catch(err => {
-          if (err.name !== 'AbortError') {
-            console.warn('Play error:', err);
+    if (!audio.src || audio.src === '' || audio.src === 'about:blank') {
+      audio.src = track.audioUrl || LOCAL_CATALOG[0].audioUrl;
+    }
+    const p = audio.play();
+    if (p !== undefined) {
+      p.then(() => {
+        isSwitchingTrackRef.current = false;
+        setIsPlaying(true);
+        isPlayingRef.current = true;
+        if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+          try {
+            navigator.mediaSession.playbackState = 'playing';
+          } catch {
+            // ignore
           }
-          setIsPlaying(false);
-        });
+        }
+      }).catch(err => {
+        if (err.name === 'AbortError') return;
+        console.warn('Play error:', err);
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+      });
+    }
+  }, [syncMediaSessionMetadata]);
+
+  const pausePlayback = useCallback(() => {
+    const audio = audioRef.current;
+    isSwitchingTrackRef.current = false;
+    audio.pause();
+    setIsPlaying(false);
+    isPlayingRef.current = false;
+    if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = 'paused';
+      } catch {
+        // ignore
       }
     }
   }, []);
+
+  const togglePlay = useCallback(() => {
+    const track = currentTrackRef.current;
+    if (!track) return;
+
+    if (isPlayingRef.current) {
+      pausePlayback();
+    } else {
+      resumePlayback();
+    }
+  }, [pausePlayback, resumePlayback]);
 
   const seekForward10 = useCallback(() => {
     const audio = audioRef.current;
@@ -805,12 +907,30 @@ export function PlayerProvider({ children }) {
     audio.volume = volumeRef.current;
 
     const onPlay = () => {
+      isSwitchingTrackRef.current = false;
       setIsPlaying(true);
+      isPlayingRef.current = true;
       setIsBuffering(false);
+      if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+        try {
+          navigator.mediaSession.playbackState = 'playing';
+        } catch {
+          // ignore
+        }
+      }
     };
 
     const onPause = () => {
+      if (isSwitchingTrackRef.current || audio.ended) return;
       setIsPlaying(false);
+      isPlayingRef.current = false;
+      if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+        try {
+          navigator.mediaSession.playbackState = 'paused';
+        } catch {
+          // ignore
+        }
+      }
       persistLastSession();
     };
 
@@ -819,11 +939,18 @@ export function PlayerProvider({ children }) {
         setCurrentTime(audio.currentTime);
         currentTimeRef.current = audio.currentTime;
       }
+      const liveDur = (audio.duration && !isNaN(audio.duration) && audio.duration > 0)
+        ? audio.duration
+        : durationRef.current;
       if (audio.duration && !isNaN(audio.duration) && audio.duration > 0) {
         setDuration(audio.duration);
         durationRef.current = audio.duration;
       }
       const now = Date.now();
+      if (now - lastPositionSyncAtRef.current >= 1000 && audio.currentTime !== undefined) {
+        lastPositionSyncAtRef.current = now;
+        syncMediaSessionPosition(audio.currentTime, liveDur, playbackRateRef.current);
+      }
       if (now - lastSessionSaveAtRef.current >= 1500 && currentTrackRef.current) {
         lastSessionSaveAtRef.current = now;
         persistLastSession({ currentTime: audio.currentTime });
@@ -845,21 +972,45 @@ export function PlayerProvider({ children }) {
             // ignore seek error on initial load
           }
         }
+        syncMediaSessionPosition(audio.currentTime || 0, audio.duration, playbackRateRef.current);
       }
     };
 
     const onWaiting = () => setIsBuffering(true);
     const onPlaying = () => {
+      isSwitchingTrackRef.current = false;
       setIsBuffering(false);
       setIsPlaying(true);
+      isPlayingRef.current = true;
+      if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+        try {
+          navigator.mediaSession.playbackState = 'playing';
+        } catch {
+          // ignore
+        }
+      }
+      const liveDur = (audio.duration && !isNaN(audio.duration) && audio.duration > 0)
+        ? audio.duration
+        : durationRef.current;
+      syncMediaSessionPosition(audio.currentTime || 0, liveDur, playbackRateRef.current);
     };
 
     const onEnded = () => {
-      setIsPlaying(false);
       if (sleepTimerRef.current === 'end') {
+        isSwitchingTrackRef.current = false;
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+        if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+          try {
+            navigator.mediaSession.playbackState = 'paused';
+          } catch {
+            // ignore
+          }
+        }
         setSleepTimer(null);
         return;
       }
+      isSwitchingTrackRef.current = true;
       handleNextTrack({ fromEnded: true });
     };
 
@@ -870,7 +1021,6 @@ export function PlayerProvider({ children }) {
         badUrlsRef.current.add(audio.src);
       }
       setIsBuffering(false);
-      setIsPlaying(false);
 
       setTimeout(() => {
         if (playRequestIdRef.current === reqSnapshot) {
@@ -890,12 +1040,17 @@ export function PlayerProvider({ children }) {
 
     if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
       try {
-        navigator.mediaSession.setActionHandler('play', togglePlay);
-        navigator.mediaSession.setActionHandler('pause', togglePlay);
+        navigator.mediaSession.setActionHandler('play', resumePlayback);
+        navigator.mediaSession.setActionHandler('pause', pausePlayback);
         navigator.mediaSession.setActionHandler('previoustrack', handlePrevTrack);
         navigator.mediaSession.setActionHandler('nexttrack', () => handleNextTrack());
         navigator.mediaSession.setActionHandler('seekforward', seekForward10);
         navigator.mediaSession.setActionHandler('seekbackward', seekBackward10);
+        navigator.mediaSession.setActionHandler('seekto', (details) => {
+          if (details && typeof details.seekTime === 'number') {
+            seekTo(details.seekTime);
+          }
+        });
       } catch {
         // ignore unsupported handlers
       }
@@ -911,7 +1066,7 @@ export function PlayerProvider({ children }) {
       audio.removeEventListener('ended', onEnded);
       audio.removeEventListener('error', onError);
     };
-  }, [handleNextTrack, handlePrevTrack, persistLastSession, seekBackward10, seekForward10, togglePlay]);
+  }, [handleNextTrack, handlePrevTrack, pausePlayback, persistLastSession, resumePlayback, seekBackward10, seekForward10, seekTo, syncMediaSessionPosition]);
 
   // Global Keyboard Shortcuts (mounted cleanly without tearing down every 250ms)
   useEffect(() => {

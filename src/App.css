@@ -5537,37 +5537,41 @@
 
   /* HomeFeed Mobile */
   .home-feed-container {
-    gap: 20px !important;
+    gap: 14px !important;
   }
 
   .home-greeting-row {
     flex-direction: column !important;
     align-items: flex-start !important;
-    gap: 6px !important;
+    gap: 4px !important;
   }
 
   .greeting-heading {
-    font-size: 21px !important;
+    font-size: 20px !important;
   }
 
   .hero-banner {
-    flex-direction: column-reverse !important;
-    padding: 14px !important;
-    gap: 14px !important;
+    flex-direction: row !important;
+    align-items: center !important;
+    padding: 12px !important;
+    gap: 12px !important;
     border-radius: 16px !important;
   }
 
   .banner-content {
+    flex: 1 !important;
+    min-width: 0 !important;
     max-width: 100% !important;
-    width: 100% !important;
-    gap: 8px !important;
+    gap: 5px !important;
   }
 
   .banner-art-wrap {
-    width: 100% !important;
-    height: 175px !important;
+    width: 92px !important;
+    height: 92px !important;
     border-radius: 12px !important;
     overflow: hidden !important;
+    flex-shrink: 0 !important;
+    background: #181822 !important;
   }
 
   .banner-img {
@@ -5576,25 +5580,41 @@
     object-fit: cover !important;
   }
 
-  .banner-title {
-    font-size: 20px !important;
-    line-height: 1.22 !important;
+  .banner-sub-tag,
+  .banner-sub {
+    display: none !important;
   }
 
-  .banner-sub {
+  .banner-title {
+    font-size: 18px !important;
+    line-height: 1.2 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+
+  .banner-artist-text {
     font-size: 12px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
   }
 
   .banner-buttons {
     flex-wrap: wrap !important;
-    gap: 8px !important;
+    gap: 6px !important;
+    margin-top: 4px !important;
   }
 
   .banner-play-btn,
   .banner-radio-btn,
   .banner-cycle-btn {
-    padding: 9px 14px !important;
-    font-size: 12px !important;
+    padding: 7px 11px !important;
+    font-size: 11.5px !important;
+  }
+
+  .banner-cycle-btn span {
+    display: none !important;
   }
 
   .mood-chips-bar {
@@ -5616,24 +5636,27 @@
     font-size: 12px !important;
   }
 
-  /* Spotify-style 2-Column Mobile Quick Tiles Grid */
+  /* Spotify-style 2-Column Mobile Quick Tiles Grid with full readable text */
   .quick-tiles-grid {
     grid-template-columns: repeat(2, 1fr) !important;
     gap: 8px !important;
   }
 
   .quick-tile-card {
-    padding: 6px 8px !important;
+    position: relative !important;
+    padding: 6px 8px 6px 6px !important;
     gap: 8px !important;
     min-width: 0 !important;
+    min-height: 56px !important;
     border-radius: 10px !important;
   }
 
   .quick-tile-thumb {
-    width: 42px !important;
-    height: 42px !important;
-    border-radius: 6px !important;
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 7px !important;
     flex-shrink: 0 !important;
+    background: #181822 !important;
   }
 
   .quick-tile-info {
@@ -5643,22 +5666,39 @@
 
   .quick-tile-title {
     font-size: 12px !important;
-    white-space: nowrap !important;
+    line-height: 1.22 !important;
+    white-space: normal !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
     overflow: hidden !important;
-    text-overflow: ellipsis !important;
   }
 
   .quick-tile-artist {
-    font-size: 10px !important;
+    font-size: 10.5px !important;
+    line-height: 1.2 !important;
+    margin-top: 2px !important;
     white-space: nowrap !important;
     overflow: hidden !important;
     text-overflow: ellipsis !important;
   }
 
   .quick-tile-play-btn {
-    width: 28px !important;
-    height: 28px !important;
-    flex-shrink: 0 !important;
+    position: absolute !important;
+    left: 6px !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    width: 44px !important;
+    height: 44px !important;
+    border-radius: 7px !important;
+    background: rgba(10, 10, 15, 0.58) !important;
+    color: var(--flipkart-yellow) !important;
+    opacity: 0 !important;
+    box-shadow: none !important;
+  }
+
+  .quick-tile-card.active-quick-tile .quick-tile-play-btn {
+    opacity: 1 !important;
   }
 
   .mixes-grid,
@@ -6037,6 +6077,11 @@
   .album-art-card {
     width: 160px !important;
     height: 160px !important;
+  }
+
+  .banner-art-wrap {
+    width: 82px !important;
+    height: 82px !important;
   }
 
   .auth-portal-page {
