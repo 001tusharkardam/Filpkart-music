@@ -5503,14 +5503,15 @@
     flex-shrink: 0 !important;
   }
 
-  .icon-btn[title="Connect & Audio Quality"] {
-    display: none !important;
+  .nav-popover-menu {
+    width: calc(100vw - 24px) !important;
+    right: -42px !important;
+    max-width: 340px !important;
   }
 
-  .nav-popover-menu,
   .nav-bell-popover {
     width: calc(100vw - 24px) !important;
-    right: -36px !important;
+    right: 0 !important;
     max-width: 340px !important;
   }
 

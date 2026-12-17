@@ -8,30 +8,20 @@ import {
   Bell,
   Music,
   Sparkles,
-  LogOut,
-  ShieldCheck,
-  User,
-  Sliders,
-  Radio,
   Volume2,
   CheckCircle2,
   Play
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
-import { useAuth } from '../context/AuthContext';
 import { LOCAL_CATALOG } from '../services/localCatalog';
-
-const DEFAULT_AVATAR = 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=300';
 
 export default function Navbar() {
   const { searchQuery, handleSearch, playTrack, audioQuality, setAudioQuality, showToast } = usePlayer();
-  const { currentUser, logout, openProfileModal } = useAuth();
   const [localQuery, setLocalQuery] = useState(searchQuery);
   const [isFocused, setIsFocused] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [speechTranscript, setSpeechTranscript] = useState('');
   const [voiceNotice, setVoiceNotice] = useState('');
-  const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showCastMenu, setShowCastMenu] = useState(false);
   const [showBellMenu, setShowBellMenu] = useState(false);
   const [hasUnreadBell, setHasUnreadBell] = useState(true);
@@ -50,7 +40,6 @@ export default function Navbar() {
   useEffect(() => {
     const handleOutsideClick = (e) => {
       if (navRightRef.current && !navRightRef.current.contains(e.target)) {
-        setShowProfileMenu(false);
         setShowCastMenu(false);
         setShowBellMenu(false);
       }
@@ -313,7 +302,7 @@ export default function Navbar() {
         </div>
       </div>
 
-      {/* Right: Actions & Profile */}
+      {/* Right: Actions */}
       <div className="nav-right" ref={navRightRef}>
         {/* Audio Output / Cast Popover */}
         <div className="nav-action-wrap">
@@ -322,7 +311,6 @@ export default function Navbar() {
             onClick={() => {
               setShowCastMenu(!showCastMenu);
               setShowBellMenu(false);
-              setShowProfileMenu(false);
             }}
             title="Connect & Audio Quality"
           >
@@ -370,7 +358,6 @@ export default function Navbar() {
               setShowBellMenu(!showBellMenu);
               setHasUnreadBell(false);
               setShowCastMenu(false);
-              setShowProfileMenu(false);
             }}
             title="New Releases & Notifications"
           >
@@ -403,100 +390,6 @@ export default function Navbar() {
                   </div>
                 ))}
               </div>
-            </div>
-          )}
-        </div>
-
-        {/* Profile Pill & Dropdown */}
-        <div className="profile-container">
-          <div
-            className="user-profile-badge"
-            onClick={() => {
-              setShowProfileMenu(!showProfileMenu);
-              setShowCastMenu(false);
-              setShowBellMenu(false);
-            }}
-            title="Click to view Profile & Settings"
-          >
-            <img
-              src={currentUser?.avatar || DEFAULT_AVATAR}
-              onError={(e) => { e.currentTarget.src = DEFAULT_AVATAR; }}
-              alt={currentUser?.name || 'User'}
-              className="user-avatar-img"
-            />
-            <span className="user-name-abbr">
-              {currentUser?.name ? currentUser.name.split(' ')[0] : 'Profile'}
-            </span>
-          </div>
-
-          {showProfileMenu && (
-            <div className="profile-dropdown glass-panel">
-              <div className="dropdown-user-header">
-                <img
-                  src={currentUser?.avatar || DEFAULT_AVATAR}
-                  onError={(e) => { e.currentTarget.src = DEFAULT_AVATAR; }}
-                  alt="avatar"
-                  className="dropdown-avatar"
-                />
-                <div className="dropdown-meta">
-                  <span className="dropdown-name">{currentUser?.name || 'User Profile'}</span>
-                  <span className="dropdown-email">{currentUser?.email || 'user@example.com'}</span>
-                  <div className="verified-badge-row">
-                    <ShieldCheck size={12} color="#2ed573" />
-                    <span>OTP Verified Member</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="dropdown-divider" />
-
-              <div className="dropdown-menu-links">
-                <button
-                  className="dropdown-link-btn"
-                  onClick={() => {
-                    setShowProfileMenu(false);
-                    openProfileModal('profile');
-                  }}
-                >
-                  <User size={15} />
-                  <span>My Profile & Settings</span>
-                </button>
-
-                <button
-                  className="dropdown-link-btn"
-                  onClick={() => {
-                    setShowProfileMenu(false);
-                    openProfileModal('authorization');
-                  }}
-                >
-                  <Sliders size={15} />
-                  <span>Audio Quality ({audioQuality} HD)</span>
-                </button>
-
-                <button
-                  className="dropdown-link-btn"
-                  onClick={() => {
-                    setShowProfileMenu(false);
-                    openProfileModal('privacy');
-                  }}
-                >
-                  <Radio size={15} />
-                  <span>Privacy & Security</span>
-                </button>
-              </div>
-
-              <div className="dropdown-divider" />
-
-              <button
-                className="dropdown-logout-btn"
-                onClick={() => {
-                  setShowProfileMenu(false);
-                  logout();
-                }}
-              >
-                <LogOut size={16} />
-                <span>Log Out of Flipkart Music</span>
-              </button>
             </div>
           )}
         </div>

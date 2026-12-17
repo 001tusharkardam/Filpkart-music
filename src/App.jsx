@@ -1,9 +1,5 @@
 import React, { useState } from 'react';
-import { AuthProvider, useAuth } from './context/AuthContext';
 import { PlayerProvider, usePlayer } from './context/PlayerContext';
-import AuthScreen from './components/AuthScreen';
-import ProfileModal from './components/ProfileModal';
-import EmailInboxModal from './components/EmailInboxModal';
 import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import FilterPills from './components/FilterPills';
@@ -265,30 +261,14 @@ function MainContent() {
 
       <PlayerBar />
       <ExpandedPlayer />
-      <ProfileModal />
-      <EmailInboxModal />
     </div>
-  );
-}
-
-function AppGate() {
-  const { isAuthenticated } = useAuth();
-
-  if (!isAuthenticated) {
-    return <AuthScreen />;
-  }
-
-  return (
-    <PlayerProvider>
-      <MainContent />
-    </PlayerProvider>
   );
 }
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppGate />
-    </AuthProvider>
+    <PlayerProvider>
+      <MainContent />
+    </PlayerProvider>
   );
 }
