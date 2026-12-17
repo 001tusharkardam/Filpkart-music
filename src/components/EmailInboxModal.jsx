@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Mail, X, ShieldCheck, Copy, Check, Clock, ExternalLink, Inbox, Sparkles } from 'lucide-react';
+import { Mail, X, ShieldCheck, Copy, Check, Clock, Inbox } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 export default function EmailInboxModal() {

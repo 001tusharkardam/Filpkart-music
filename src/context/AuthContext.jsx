@@ -60,6 +60,7 @@ export function AuthProvider({ children }) {
   const [emailInbox, setEmailInbox] = useState([]);
   const [isInboxModalOpen, setIsInboxModalOpen] = useState(false);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [profileModalTab, setProfileModalTab] = useState('profile');
 
   // Active top toast notification
   const [activeOtpBanner, setActiveOtpBanner] = useState(null);
@@ -312,9 +313,15 @@ export function AuthProvider({ children }) {
         emailInbox,
         isInboxModalOpen,
         isProfileModalOpen,
+        profileModalTab,
         activeOtpBanner,
         setIsInboxModalOpen,
         setIsProfileModalOpen,
+        setProfileModalTab,
+        openProfileModal: (tab = 'profile') => {
+          setProfileModalTab(tab);
+          setIsProfileModalOpen(true);
+        },
         startSignup,
         verifySignupOtp,
         loginWithPassword,

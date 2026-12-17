@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Play,
   Pause,
@@ -20,6 +20,8 @@ import {
   Gauge
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
+
+const FALLBACK_ART = 'https://c.saavncdn.com/423/Arijit-Singh-All-Time-Best-Hindi-Hit-Love-Songs-Collection-Hindi-2026-20261008160834-500x500.jpg';
 
 export default function PlayerBar() {
   const {
@@ -61,6 +63,18 @@ export default function PlayerBar() {
   const [showTimerMenu, setShowTimerMenu] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [dragTime, setDragTime] = useState(0);
+  const menusRef = useRef(null);
+
+  useEffect(() => {
+    const closeMenus = (e) => {
+      if (menusRef.current && !menusRef.current.contains(e.target)) {
+        setShowSpeedMenu(false);
+        setShowTimerMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', closeMenus);
+    return () => document.removeEventListener('mousedown', closeMenus);
+  }, []);
 
   if (!currentTrack) return null;
 
@@ -82,13 +96,11 @@ export default function PlayerBar() {
   };
 
   const handleSeekChange = (e) => {
-    const newTime = parseFloat(e.target.value);
-    setDragTime(newTime);
+    setDragTime(parseFloat(e.target.value));
   };
 
   const handleSeekEnd = (e) => {
-    const newTime = parseFloat(e.target.value);
-    seekTo(newTime);
+    seekTo(parseFloat(e.target.value));
     setIsDragging(false);
   };
 
@@ -141,10 +153,7 @@ export default function PlayerBar() {
         onMouseLeave={handleMouseLeaveProgress}
       >
         {hoverTime !== null && (
-          <div
-            className="seek-tooltip"
-            style={{ left: `${hoverPosition}%` }}
-          >
+          <div className="seek-tooltip" style={{ left: `${hoverPosition}%` }}>
             {formatSecs(hoverTime)}
           </div>
         )}
@@ -173,24 +182,27 @@ export default function PlayerBar() {
             className="player-thumb-wrap"
             onClick={() => setIsExpandedPlayerOpen(!isExpandedPlayerOpen)}
           >
-            <img src={currentTrack.artwork} alt={currentTrack.title} className="player-thumb" />
+            <img
+              src={currentTrack.artwork || FALLBACK_ART}
+              onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+              alt={currentTrack.title}
+              className="player-thumb"
+            />
             <div className="expand-overlay">
               <ChevronUp size={20} />
             </div>
           </div>
 
-          <div className="player-track-info">
+          <div
+            className="player-track-info"
+            onClick={() => setIsExpandedPlayerOpen(!isExpandedPlayerOpen)}
+            style={{ cursor: 'pointer' }}
+          >
             <div className="title-row">
-              <span
-                className="player-title"
-                onClick={() => setIsExpandedPlayerOpen(true)}
-              >
-                {currentTrack.title}
-              </span>
-              {/* Studio Quality Badge */}
+              <span className="player-title">{currentTrack.title}</span>
               <span className="hd-audio-pill" title="Ultra HD Studio Quality Stream">
                 <Sparkles size={10} />
-                <span>320kbps HD</span>
+                <span>{audioQuality} HD</span>
               </span>
             </div>
             <div className="artist-sub-row">
@@ -207,7 +219,7 @@ export default function PlayerBar() {
 
           <button
             className={`like-btn ${isLiked ? 'liked' : ''}`}
-            onClick={() => toggleLike(currentTrack.id)}
+            onClick={() => toggleLike(currentTrack)}
             title={isLiked ? 'Unlike (L)' : 'Like (L)'}
           >
             <Heart size={18} fill={isLiked ? '#ff4757' : 'none'} color={isLiked ? '#ff4757' : 'currentColor'} />
@@ -225,11 +237,7 @@ export default function PlayerBar() {
               <Shuffle size={18} />
             </button>
 
-            <button
-              className="ctrl-btn"
-              onClick={seekBackward10}
-              title="Rewind 10 seconds"
-            >
+            <button className="ctrl-btn" onClick={seekBackward10} title="Rewind 10 seconds">
               <RotateCcw size={18} />
             </button>
 
@@ -245,15 +253,11 @@ export default function PlayerBar() {
               {isPlaying ? <Pause size={24} fill="currentColor" /> : <Play size={24} fill="currentColor" className="play-icon-offset" />}
             </button>
 
-            <button className="ctrl-btn" onClick={handleNextTrack} title="Next track">
+            <button className="ctrl-btn" onClick={() => handleNextTrack()} title="Next track">
               <SkipForward size={22} fill="currentColor" />
             </button>
 
-            <button
-              className="ctrl-btn"
-              onClick={seekForward10}
-              title="Forward 10 seconds"
-            >
+            <button className="ctrl-btn" onClick={seekForward10} title="Forward 10 seconds">
               <RotateCw size={18} />
             </button>
 
@@ -270,12 +274,12 @@ export default function PlayerBar() {
             <span className="time-cur">{formatSecs(displayTime)}</span>
             <span className="time-sep">/</span>
             <span className="time-total">{formatSecs(safeDuration)}</span>
-            <span className="full-song-pill">FULL TRACK</span>
+            <span className="full-song-pill">{currentTrack.isFullLength === false ? 'PREVIEW' : 'FULL TRACK'}</span>
           </div>
         </div>
 
         {/* Right Aux Controls */}
-        <div className="player-right">
+        <div className="player-right" ref={menusRef}>
           {/* Speed Selector */}
           <div className="aux-menu-wrap">
             <button
@@ -318,10 +322,10 @@ export default function PlayerBar() {
                 setShowTimerMenu(!showTimerMenu);
                 setShowSpeedMenu(false);
               }}
-              title={sleepTimer ? `Sleep Timer: ${sleepTimer} min` : 'Sleep Timer'}
+              title={sleepTimer ? `Sleep Timer: ${sleepTimer}` : 'Sleep Timer'}
             >
               <Clock size={18} />
-              {sleepTimer && <span className="timer-badge">{sleepTimer}m</span>}
+              {sleepTimer && <span className="timer-badge">{sleepTimer === 'end' ? 'END' : `${sleepTimer}m`}</span>}
             </button>
 
             {showTimerMenu && (

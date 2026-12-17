@@ -1,14 +1,30 @@
-import React from 'react';
-import { Home, Compass, Library, History, Heart, PlusCircle, Music2, Radio, Disc } from 'lucide-react';
+import React, { useState } from 'react';
+import { Home, Compass, Library, History, Heart, PlusCircle, Radio, Disc, Trash2 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
+import { CURATED_PLAYLISTS } from '../services/localCatalog';
 
-export default function Sidebar({ currentNav, setCurrentNav }) {
-  const { searchQuery, handleSearch } = usePlayer();
+export default function Sidebar({ currentNav, setCurrentNav, activePlaylistId, setActivePlaylistId }) {
+  const { searchQuery, handleSearch, userPlaylists, createPlaylist, deletePlaylist } = usePlayer();
+  const [isCreating, setIsCreating] = useState(false);
+  const [newPlName, setNewPlName] = useState('');
 
   const handleNavClick = (navId) => {
     setCurrentNav(navId);
-    if (navId === 'home' && searchQuery) {
+    if (searchQuery) {
       handleSearch('');
+    }
+  };
+
+  const handleCreateSubmit = (e) => {
+    e.preventDefault();
+    if (!newPlName.trim()) return;
+    const created = createPlaylist(newPlName.trim());
+    setNewPlName('');
+    setIsCreating(false);
+    if (created && setActivePlaylistId) {
+      setActivePlaylistId(created.id);
+      setCurrentNav('playlist');
+      if (searchQuery) handleSearch('');
     }
   };
 
@@ -18,13 +34,6 @@ export default function Sidebar({ currentNav, setCurrentNav }) {
     { id: 'library', label: 'Library', icon: Library },
     { id: 'history', label: 'History', icon: History },
     { id: 'liked', label: 'Liked', icon: Heart }
-  ];
-
-  const playlists = [
-    { name: 'Bollywood Romance 2026', count: '48 songs' },
-    { name: 'Punjabi Bangers', count: '35 songs' },
-    { name: 'Lo-Fi Chill Beats', count: '60 songs' },
-    { name: 'Synthwave Night', count: '22 songs' }
   ];
 
   return (
@@ -51,24 +60,74 @@ export default function Sidebar({ currentNav, setCurrentNav }) {
       <div className="sidebar-section">
         <div className="section-title">
           <span>My Playlists</span>
-          <button className="add-playlist-btn" title="Create Playlist">
+          <button
+            className="add-playlist-btn"
+            onClick={() => setIsCreating(!isCreating)}
+            title="Create New Playlist"
+          >
             <PlusCircle size={18} />
           </button>
         </div>
 
-        {playlists.map((pl, idx) => (
-          <button
-            key={idx}
-            className="playlist-item"
+        {isCreating && (
+          <form onSubmit={handleCreateSubmit} className="sidebar-create-form">
+            <input
+              type="text"
+              className="sidebar-create-input"
+              placeholder="Playlist name..."
+              value={newPlName}
+              onChange={(e) => setNewPlName(e.target.value)}
+              autoFocus
+            />
+            <button type="submit" className="sidebar-create-go">Add</button>
+          </form>
+        )}
+
+        {/* Custom User Playlists */}
+        {userPlaylists.map((pl) => (
+          <div
+            key={pl.id}
+            className={`playlist-item ${currentNav === 'playlist' && activePlaylistId === pl.id && !searchQuery ? 'active-pl-item' : ''}`}
             onClick={() => {
-              setCurrentNav('library');
-              handleSearch(pl.name.split(' ')[0]);
+              if (setActivePlaylistId) setActivePlaylistId(pl.id);
+              setCurrentNav('playlist');
+              if (searchQuery) handleSearch('');
+            }}
+          >
+            <Disc size={16} className="playlist-icon" color="var(--flipkart-yellow)" />
+            <div className="playlist-info" style={{ flex: 1, minWidth: 0 }}>
+              <span className="playlist-name">{pl.name}</span>
+              <span className="playlist-count">{pl.songs.length} songs</span>
+            </div>
+            <button
+              className="playlist-del-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                deletePlaylist(pl.id);
+                if (activePlaylistId === pl.id) setCurrentNav('home');
+              }}
+              title="Delete Playlist"
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+        ))}
+
+        {/* Curated Featured Playlists */}
+        {CURATED_PLAYLISTS.map((pl) => (
+          <button
+            key={pl.id}
+            className={`playlist-item ${currentNav === 'playlist' && activePlaylistId === pl.id && !searchQuery ? 'active-pl-item' : ''}`}
+            onClick={() => {
+              if (setActivePlaylistId) setActivePlaylistId(pl.id);
+              setCurrentNav('playlist');
+              if (searchQuery) handleSearch('');
             }}
           >
             <Disc size={16} className="playlist-icon" />
             <div className="playlist-info">
-              <span className="playlist-name">{pl.name}</span>
-              <span className="playlist-count">{pl.count}</span>
+              <span className="playlist-name">{pl.title}</span>
+              <span className="playlist-count">{pl.songs.length} VIP tracks</span>
             </div>
           </button>
         ))}

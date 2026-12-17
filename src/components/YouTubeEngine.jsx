@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from 'react';
 import { usePlayer } from '../context/PlayerContext';
 
 export default function YouTubeEngine() {
-  const { currentTrack, isPlaying, volume, isMuted, seekTo, handleNextTrack } = usePlayer();
+  const { currentTrack, isPlaying, volume, isMuted } = usePlayer();
   const iframeRef = useRef(null);
 
   // Send message to YouTube IFrame API

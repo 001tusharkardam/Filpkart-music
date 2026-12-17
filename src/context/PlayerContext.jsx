@@ -1,62 +1,125 @@
-import React, { createContext, useContext, useState, useEffect, useRef, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { LOCAL_CATALOG } from '../services/localCatalog';
-import { searchMusic, fetchRelatedMusic } from '../services/musicApi';
+import {
+  searchMusic,
+  fetchRelatedMusic,
+  getInstantRelatedTracks,
+  deduplicateTracks,
+  extractDedupKeys,
+  isTrackExcluded,
+  getCanonicalTitle
+} from '../services/musicApi';
 
 const PlayerContext = createContext();
 
+const STORAGE_KEYS = {
+  HISTORY: 'flipkart_music_history',
+  LIKED: 'flipkart_music_liked_tracks',
+  PLAYLISTS: 'flipkart_music_user_playlists',
+  VOLUME: 'flipkart_music_volume'
+};
+
 export function PlayerProvider({ children }) {
-  // Direct HTML5 Audio Instance
   const audioRef = useRef(new Audio());
-  
+
   const [currentTrack, setCurrentTrack] = useState(LOCAL_CATALOG[0]);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isBuffering, setIsBuffering] = useState(false);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(268);
-  const [volume, setVolume] = useState(0.85);
+  const [volume, setVolume] = useState(() => {
+    try {
+      const v = parseFloat(localStorage.getItem(STORAGE_KEYS.VOLUME));
+      if (!isNaN(v) && v >= 0 && v <= 1) return v;
+    } catch {
+      // ignore storage failure
+    }
+    return 0.85;
+  });
   const [isMuted, setIsMuted] = useState(false);
-  
-  // Advanced Features: Playback Speed, Audio Quality, Sleep Timer
+
+  // Playback Speed, Audio Quality, Sleep Timer
   const [playbackRate, setPlaybackRateState] = useState(1.0);
   const [audioQuality, setAudioQuality] = useState('320kbps');
-  const [sleepTimer, setSleepTimer] = useState(null); // in minutes or 'end'
+  const [sleepTimer, setSleepTimer] = useState(null);
   const sleepTimerIntervalRef = useRef(null);
 
   // Media mode ('song' | 'video')
   const [playerMediaMode, setPlayerMediaMode] = useState('song');
-  const [isFullSongEngine, setIsFullSongEngine] = useState(true);
+  const [isFullSongEngine] = useState(true);
 
-  // History & Queue state
-  const [queue, setQueue] = useState(LOCAL_CATALOG);
+  // Initialize queue with Kesariya + instant related tracks (never unrelated clutter!)
+  const [queue, setQueue] = useState(() => {
+    const first = LOCAL_CATALOG[0];
+    return [first, ...getInstantRelatedTracks(first).slice(0, 8)];
+  });
+  const [queueSource, setQueueSource] = useState(`${LOCAL_CATALOG[0].title} Radio`);
+  const [isPlaylistQueue, setIsPlaylistQueue] = useState(false);
+
   const [history, setHistory] = useState(() => {
     try {
-      const saved = localStorage.getItem('flipkart_music_history');
+      const saved = localStorage.getItem(STORAGE_KEYS.HISTORY);
       if (saved) {
         const parsed = JSON.parse(saved);
         if (Array.isArray(parsed) && parsed.length > 0) return parsed;
       }
-    } catch (e) {}
-    return [LOCAL_CATALOG[0], LOCAL_CATALOG[1]];
+    } catch {
+      // ignore
+    }
+    return [LOCAL_CATALOG[0], LOCAL_CATALOG[17] || LOCAL_CATALOG[1]];
   });
+
   const [currentIndex, setCurrentIndex] = useState(0);
   const [isShuffle, setIsShuffle] = useState(false);
   const [repeatMode, setRepeatMode] = useState('off'); // 'off' | 'all' | 'one'
+  const [isAutoplay, setIsAutoplay] = useState(true);
 
-  // User interactions
-  const [likedTrackIds, setLikedTrackIds] = useState(new Set(['local-kesariya', 'local-chaleya', 'local-tauba-tauba']));
+  // Persist Full Liked Song Objects so both catalog & live searched songs appear in Liked tab
+  const [likedTracks, setLikedTracks] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.LIKED);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [LOCAL_CATALOG[0], LOCAL_CATALOG[1], LOCAL_CATALOG[2]].filter(Boolean);
+  });
 
-  // YouTube Music Style Related Tracks and Auto-Play Mix
+  const likedTrackIds = useMemo(
+    () => new Set(likedTracks.map(t => t.id)),
+    [likedTracks]
+  );
+
+  // Custom User Playlists (persisted in localStorage)
+  const [userPlaylists, setUserPlaylists] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.PLAYLISTS);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (Array.isArray(parsed)) return parsed;
+      }
+    } catch {
+      // ignore
+    }
+    return [];
+  });
+
+  // Related Tracks and Radio metadata
   const [relatedData, setRelatedData] = useState({
     moreFromArtist: [],
     youMightLike: [],
     similarArtists: [],
     artistBio: ''
   });
-  const [isAutoplay, setIsAutoplay] = useState(true);
 
-  // UI Views
+  // UI Views & Toast
   const [isExpandedPlayerOpen, setIsExpandedPlayerOpen] = useState(false);
   const [expandedTab, setExpandedTab] = useState('upNext');
+  const [toastMessage, setToastMessage] = useState(null);
+  const toastTimeoutRef = useRef(null);
 
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState('');
@@ -70,212 +133,408 @@ export function PlayerProvider({ children }) {
   });
   const [activeFilter, setActiveFilter] = useState('all');
 
-  // Keep references to prevent stale closures in audio event listeners
+  // Refs synced via effect to eliminate stale closures & satisfy React rules cleanly
   const queueRef = useRef(queue);
-  queueRef.current = queue;
-
   const currentIndexRef = useRef(currentIndex);
-  currentIndexRef.current = currentIndex;
-
   const isShuffleRef = useRef(isShuffle);
-  isShuffleRef.current = isShuffle;
-
   const repeatModeRef = useRef(repeatMode);
-  repeatModeRef.current = repeatMode;
-
+  const isAutoplayRef = useRef(isAutoplay);
   const currentTrackRef = useRef(currentTrack);
-  currentTrackRef.current = currentTrack;
-
   const isPlayingRef = useRef(isPlaying);
-  isPlayingRef.current = isPlaying;
-
   const sleepTimerRef = useRef(sleepTimer);
-  sleepTimerRef.current = sleepTimer;
+  const playbackRateRef = useRef(playbackRate);
+  const volumeRef = useRef(volume);
+  const isMutedRef = useRef(isMuted);
+  const currentTimeRef = useRef(currentTime);
+  const durationRef = useRef(duration);
+  const isPlaylistQueueRef = useRef(isPlaylistQueue);
 
-  // Track player function
-  const playTrack = useCallback((track, newQueue = null) => {
+  useEffect(() => { queueRef.current = queue; }, [queue]);
+  useEffect(() => { currentIndexRef.current = currentIndex; }, [currentIndex]);
+  useEffect(() => { isShuffleRef.current = isShuffle; }, [isShuffle]);
+  useEffect(() => { repeatModeRef.current = repeatMode; }, [repeatMode]);
+  useEffect(() => { isAutoplayRef.current = isAutoplay; }, [isAutoplay]);
+  useEffect(() => { currentTrackRef.current = currentTrack; }, [currentTrack]);
+  useEffect(() => { isPlayingRef.current = isPlaying; }, [isPlaying]);
+  useEffect(() => { sleepTimerRef.current = sleepTimer; }, [sleepTimer]);
+  useEffect(() => { playbackRateRef.current = playbackRate; }, [playbackRate]);
+  useEffect(() => { volumeRef.current = volume; }, [volume]);
+  useEffect(() => { isMutedRef.current = isMuted; }, [isMuted]);
+  useEffect(() => { currentTimeRef.current = currentTime; }, [currentTime]);
+  useEffect(() => { durationRef.current = duration; }, [duration]);
+  useEffect(() => { isPlaylistQueueRef.current = isPlaylistQueue; }, [isPlaylistQueue]);
+
+  // Anti-repeat & Bad Stream tracking across current listening session
+  const playedKeysRef = useRef(new Set(extractDedupKeys(LOCAL_CATALOG[0])));
+  const playedOrderRef = useRef([LOCAL_CATALOG[0]]);
+  const badUrlsRef = useRef(new Set());
+  const playRequestIdRef = useRef(0);
+  const searchRequestIdRef = useRef(0);
+  const radioFetchSeedRef = useRef(null);
+  const likedTrackIdsRef = useRef(likedTrackIds);
+  useEffect(() => { likedTrackIdsRef.current = likedTrackIds; }, [likedTrackIds]);
+
+  const showToast = useCallback((msg) => {
+    setToastMessage(msg);
+    if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    toastTimeoutRef.current = setTimeout(() => {
+      setToastMessage(null);
+    }, 2800);
+  }, []);
+
+  const recordPlayedTrack = useCallback((track) => {
+    if (!track) return;
+    // Keep anti-repeat history bounded to last ~65 songs so endless sessions never stall
+    if (playedOrderRef.current.length >= 65) {
+      const kept = playedOrderRef.current.slice(-30);
+      playedOrderRef.current = kept;
+      const freshSet = new Set();
+      kept.forEach(t => extractDedupKeys(t).forEach(k => freshSet.add(k)));
+      playedKeysRef.current = freshSet;
+    }
+    playedOrderRef.current.push(track);
+    extractDedupKeys(track).forEach(k => playedKeysRef.current.add(k));
+  }, []);
+
+  // Core Play Function
+  // Options:
+  //   keepQueue: true when launching a playlist/mix/chart ("Play All" or Daily Mix)
+  //   fromQueue: true when clicking directly inside Up Next or pressing Next/Prev
+  //   queueIndex: exact index when navigating inside existing queue
+  //   sourceName: label displayed in Up Next header
+  const playTrack = useCallback((track, newQueue = null, options = {}) => {
     if (!track) return;
     const audio = audioRef.current;
+    const requestId = ++playRequestIdRef.current;
 
-    // Reset current audio state
+    // Switching to audio playback cleanly exits broken/silent video overlay state
+    setPlayerMediaMode('song');
+
     audio.pause();
     setCurrentTime(0);
 
-    // Update Queue
-    if (newQueue && newQueue.length > 0) {
-      setQueue(newQueue);
-      queueRef.current = newQueue;
-      const foundIdx = newQueue.findIndex(t => t.id === track.id);
+    // Record track in session anti-repeat memory
+    recordPlayedTrack(track);
+
+    const { keepQueue = false, fromQueue = false, queueIndex = null, sourceName = null } = options;
+
+    if (fromQueue && queueIndex !== null && queueRef.current[queueIndex]) {
+      setCurrentIndex(queueIndex);
+      currentIndexRef.current = queueIndex;
+    } else if (keepQueue && Array.isArray(newQueue) && newQueue.length > 0) {
+      // Deduplicated Curated Playlist / Album / Mix queue
+      const dedupedList = deduplicateTracks(newQueue);
+      const foundIdx = dedupedList.findIndex(
+        t => t.id === track.id || getCanonicalTitle(t.title) === getCanonicalTitle(track.title)
+      );
+      const assembled = foundIdx !== -1 ? dedupedList : [track, ...dedupedList];
       const targetIdx = foundIdx !== -1 ? foundIdx : 0;
+
+      setQueue(assembled);
+      queueRef.current = assembled;
       setCurrentIndex(targetIdx);
       currentIndexRef.current = targetIdx;
+      setIsPlaylistQueue(true);
+      isPlaylistQueueRef.current = true;
+      setQueueSource(sourceName || track.album || 'Playlist');
+      radioFetchSeedRef.current = `playlist:${track.id}`;
     } else {
-      const idx = queueRef.current.findIndex(t => t.id === track.id);
-      if (idx !== -1) {
-        setCurrentIndex(idx);
-        currentIndexRef.current = idx;
-      } else {
-        // Ensure queue is populated so next track always works
-        const remainingCatalog = LOCAL_CATALOG.filter(t => t.id !== track.id);
-        const assembledQueue = [track, ...remainingCatalog];
-        setQueue(assembledQueue);
-        queueRef.current = assembledQueue;
-        setCurrentIndex(0);
-        currentIndexRef.current = 0;
-      }
+      // Playing ANY individual song (Home card, Spotlight, Search result, Related song, History)
+      // Immediately build a fresh Song-Related Radio Queue so Next ALWAYS plays related tracks!
+      const instantRelated = getInstantRelatedTracks(track, playedKeysRef.current);
+      const radioSeedQueue = [track, ...instantRelated.slice(0, 8)];
+
+      setQueue(radioSeedQueue);
+      queueRef.current = radioSeedQueue;
+      setCurrentIndex(0);
+      currentIndexRef.current = 0;
+      setIsPlaylistQueue(false);
+      isPlaylistQueueRef.current = false;
+      setQueueSource(sourceName || `${track.title} Radio`);
+      // Mark that live JioSaavn related tracks should upgrade the tail once fetched
+      radioFetchSeedRef.current = `song:${track.id}:${requestId}`;
     }
 
-    // Add to history and persist in localStorage
+    // Add to listening history & persist in localStorage
     setHistory(prev => {
-      const filtered = prev.filter(t => t.id !== track.id && t.title.toLowerCase() !== track.title.toLowerCase());
+      const targetCanon = getCanonicalTitle(track.title);
+      const filtered = prev.filter(
+        t => t.id !== track.id && getCanonicalTitle(t.title) !== targetCanon
+      );
       const updated = [track, ...filtered].slice(0, 30);
       try {
-        localStorage.setItem('flipkart_music_history', JSON.stringify(updated));
-      } catch (e) {}
+        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updated));
+      } catch {
+        // ignore quota errors
+      }
       return updated;
     });
-    setCurrentTrack(track);
 
-    // Load authentic audio URL with distinct hash fallback
+    setCurrentTrack(track);
+    currentTrackRef.current = track;
+
+    // Resolve valid audio stream
     let src = track.audioUrl;
-    if (!src) {
-      const str = (track.id || track.title || 'song');
-      const hash = Math.abs(str.split('').reduce((acc, c) => acc + c.charCodeAt(0), 0));
-      src = LOCAL_CATALOG[hash % LOCAL_CATALOG.length].audioUrl;
+    if (!src || badUrlsRef.current.has(src)) {
+      const fallbackRelated = getInstantRelatedTracks(track);
+      src = fallbackRelated[0]?.audioUrl || LOCAL_CATALOG[0].audioUrl;
     }
-    
-    // Set initial full song duration (no 30s clamping!)
+
     if (track.durationMs) {
       setDuration(Math.floor(track.durationMs / 1000));
     }
 
     audio.src = src;
-    audio.playbackRate = playbackRate;
+    audio.playbackRate = playbackRateRef.current;
     audio.load();
     setIsBuffering(true);
 
-    audio.play().then(() => {
-      setIsPlaying(true);
-      setIsBuffering(false);
-    }).catch(err => {
-      console.warn("Audio autoplay blocked by browser or loading, user click required:", err);
-      setIsPlaying(false);
-      setIsBuffering(false);
-    });
+    const playPromise = audio.play();
+    if (playPromise !== undefined) {
+      playPromise
+        .then(() => {
+          if (playRequestIdRef.current !== requestId) return;
+          setIsPlaying(true);
+          setIsBuffering(false);
+        })
+        .catch(err => {
+          if (playRequestIdRef.current !== requestId) return;
+          if (err.name !== 'AbortError') {
+            console.warn('Playback paused/blocked:', err.message);
+          }
+          setIsPlaying(false);
+          setIsBuffering(false);
+        });
+    }
 
-    // Update MediaSession if supported by browser
+    // OS MediaSession metadata sync
     if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
       try {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: track.title,
           artist: track.artist,
           album: track.album || 'Flipkart Music',
-          artwork: [
-            { src: track.artwork, sizes: '512x512', type: 'image/jpeg' }
-          ]
+          artwork: [{ src: track.artwork, sizes: '512x512', type: 'image/jpeg' }]
         });
-      } catch (e) {
-        console.warn("MediaSession update error:", e);
+      } catch {
+        // ignore unsupported browsers
       }
     }
-  }, [playbackRate]);
+  }, [recordPlayedTrack]);
 
-  // Dynamic YouTube Music Style Related Tracks Auto-Fetch
+  // Helper to fetch & upgrade queue with live JioSaavn Related Songs (without repeating!)
   useEffect(() => {
     if (!currentTrack) return;
     let isCancelled = false;
+    const activeTrack = currentTrack;
+    const expectedSeedPrefix = `song:${activeTrack.id}:`;
 
-    fetchRelatedMusic(currentTrack).then(res => {
-      if (!isCancelled && res) {
-        setRelatedData(res);
+    fetchRelatedMusic(activeTrack, playedKeysRef.current).then(res => {
+      if (isCancelled || !res) return;
+      setRelatedData(res);
 
-        // If Autoplay is ON and queue has few tracks ahead, auto-append related songs to queue
-        if (isAutoplay) {
-          setQueue(prevQueue => {
-            const curIdx = currentIndexRef.current;
-            const remainingTracks = prevQueue.length - curIdx;
-            if (remainingTracks <= 3) {
-              const newTracks = [...res.moreFromArtist, ...res.youMightLike].filter(
-                nt => !prevQueue.some(pq => pq.id === nt.id || pq.title.toLowerCase() === nt.title.toLowerCase())
-              );
-              if (newTracks.length > 0) {
-                return [...prevQueue, ...newTracks.slice(0, 6)];
-              }
-            }
-            return prevQueue;
-          });
-        }
+      // Build merged pool of genuinely related & unplayed songs
+      const freshRelated = deduplicateTracks(
+        [...(res.youMightLike || []), ...(res.moreFromArtist || [])],
+        playedKeysRef.current,
+        { filterDerivatives: true, seedTrack: activeTrack }
+      );
+
+      // Compute mode outside state updater so React StrictMode double-invocation never drops Mode A
+      const shouldReplaceAutoTail = Boolean(
+        !isPlaylistQueueRef.current &&
+        radioFetchSeedRef.current &&
+        radioFetchSeedRef.current.startsWith(expectedSeedPrefix)
+      );
+      if (shouldReplaceAutoTail) {
+        radioFetchSeedRef.current = null;
       }
+
+      setQueue(prevQueue => {
+        const curIdx = currentIndexRef.current;
+        const ahead = prevQueue.slice(curIdx + 1);
+        const userQueuedAhead = ahead.filter(t => t._userQueued);
+
+        // Build exclusion set containing past + current + user-queued tracks
+        const qExclude = new Set(playedKeysRef.current);
+        prevQueue.slice(0, curIdx + 1).forEach(t => extractDedupKeys(t).forEach(k => qExclude.add(k)));
+        userQueuedAhead.forEach(t => extractDedupKeys(t).forEach(k => qExclude.add(k)));
+
+        const cleanFresh = deduplicateTracks(freshRelated, qExclude).slice(0, 12);
+        if (cleanFresh.length === 0) return prevQueue;
+
+        // Mode A: User clicked an individual song -> replace auto-seeded local tail with REAL live JioSaavn related songs
+        if (shouldReplaceAutoTail) {
+          const base = prevQueue.slice(0, curIdx + 1);
+          return [...base, ...userQueuedAhead, ...cleanFresh];
+        }
+
+        // Mode B: Playlist or active Radio is running low ahead (<= 3 songs remaining)
+        if (isAutoplayRef.current && ahead.length <= 3) {
+          ahead.forEach(t => extractDedupKeys(t).forEach(k => qExclude.add(k)));
+          const extra = deduplicateTracks(freshRelated, qExclude).slice(0, 8);
+          if (extra.length > 0) {
+            return [...prevQueue, ...extra];
+          }
+        }
+
+        return prevQueue;
+      });
     });
 
     return () => {
       isCancelled = true;
     };
-  }, [currentTrack, isAutoplay]);
+  }, [currentTrack]);
 
-  // YouTube Music Style "Start Radio" Mix Generator
+  // Explicit "Start Radio" button
   const startRadio = useCallback(async (track) => {
     if (!track) return;
-    const rel = await fetchRelatedMusic(track);
-    const radioList = [
-      track,
-      ...(rel?.moreFromArtist || []),
-      ...(rel?.youMightLike || [])
-    ];
-    playTrack(track, radioList);
-  }, [playTrack]);
+    showToast(`Starting ${track.title} Radio...`);
+    playTrack(track, null, { sourceName: `${track.title} Radio` });
+  }, [playTrack, showToast]);
 
-  const handleNextTrack = useCallback(() => {
-    const curQueue = queueRef.current;
-    if (!curQueue || curQueue.length === 0) {
-      if (LOCAL_CATALOG.length > 0) {
-        setQueue(LOCAL_CATALOG);
-        queueRef.current = LOCAL_CATALOG;
-        playTrack(LOCAL_CATALOG[0], LOCAL_CATALOG);
-      }
+  // Refresh upcoming auto-tracks in queue without interrupting current song
+  const refreshRelatedQueue = useCallback(async () => {
+    const track = currentTrackRef.current;
+    if (!track) return;
+    showToast('Refreshing related songs...');
+    const res = await fetchRelatedMusic(track, playedKeysRef.current);
+    if (!res) return;
+    setRelatedData(res);
+
+    setQueue(prevQueue => {
+      const curIdx = currentIndexRef.current;
+      const head = prevQueue.slice(0, curIdx + 1);
+      const userQueued = prevQueue.slice(curIdx + 1).filter(t => t._userQueued);
+
+      const exclude = new Set(playedKeysRef.current);
+      head.forEach(t => extractDedupKeys(t).forEach(k => exclude.add(k)));
+      userQueued.forEach(t => extractDedupKeys(t).forEach(k => exclude.add(k)));
+
+      const fresh = deduplicateTracks(
+        [...(res.youMightLike || []), ...(res.moreFromArtist || [])],
+        exclude,
+        { filterDerivatives: true, seedTrack: track }
+      ).slice(0, 12);
+
+      const nextQ = [...head, ...userQueued, ...fresh];
+      queueRef.current = nextQ;
+      return nextQ;
+    });
+  }, [showToast]);
+
+  // Next Track Engine (Strictly avoids repeating already-played songs!)
+  const handleNextTrack = useCallback(async (options = {}) => {
+    const { fromEnded = false } = options;
+
+    if (fromEnded && repeatModeRef.current === 'one') {
+      const audio = audioRef.current;
+      audio.currentTime = 0;
+      audio.play().catch(() => {});
       return;
     }
 
-    let nextIdx = 0;
-    if (isShuffleRef.current) {
-      nextIdx = Math.floor(Math.random() * curQueue.length);
-      if (curQueue.length > 1 && nextIdx === currentIndexRef.current) {
-        nextIdx = (nextIdx + 1) % curQueue.length;
+    const curQueue = queueRef.current || [];
+    const curIdx = currentIndexRef.current;
+    const activeTrack = currentTrackRef.current;
+
+    // Candidate indices strictly after currentIndex (for normal) or anywhere unplayed (for shuffle)
+    let chosenIdx = -1;
+
+    if (isShuffleRef.current && curQueue.length > 1) {
+      // Pick randomly ONLY among tracks not yet played in this session and not broken
+      const unplayedIndices = [];
+      for (let i = 0; i < curQueue.length; i++) {
+        const cand = curQueue[i];
+        if (i === curIdx) continue;
+        if (cand.audioUrl && badUrlsRef.current.has(cand.audioUrl)) continue;
+        if (!isTrackExcluded(cand, playedKeysRef.current)) {
+          unplayedIndices.push(i);
+        }
+      }
+
+      if (unplayedIndices.length > 0) {
+        chosenIdx = unplayedIndices[Math.floor(Math.random() * unplayedIndices.length)];
       }
     } else {
-      nextIdx = currentIndexRef.current + 1;
-      // End of playlist reached: Autoplay continuous playback or loop
-      if (nextIdx >= curQueue.length) {
-        if (repeatModeRef.current === 'all') {
-          nextIdx = 0;
-        } else {
-          // Autoplay: append fresh tracks from LOCAL_CATALOG that aren't recently played
-          const unseen = LOCAL_CATALOG.filter(
-            lt => !curQueue.some(cq => cq.id === lt.id || cq.title.toLowerCase() === lt.title.toLowerCase())
-          );
-          if (unseen.length > 0) {
-            const updated = [...curQueue, ...unseen];
-            setQueue(updated);
-            queueRef.current = updated;
-            nextIdx = curQueue.length;
-          } else {
-            // Re-shuffle or start from track 0 smoothly
-            nextIdx = 0;
-          }
+      // Advance sequentially, skipping any track already played in session (unless user queued it or Repeat All is ON)
+      for (let i = curIdx + 1; i < curQueue.length; i++) {
+        const cand = curQueue[i];
+        if (cand.audioUrl && badUrlsRef.current.has(cand.audioUrl)) continue;
+        if (cand._userQueued || repeatModeRef.current === 'all' || !isTrackExcluded(cand, playedKeysRef.current)) {
+          chosenIdx = i;
+          break;
         }
       }
     }
 
-    const nextTrack = queueRef.current[nextIdx] || curQueue[0];
-    setCurrentIndex(nextIdx);
-    currentIndexRef.current = nextIdx;
-    playTrack(nextTrack);
+    if (chosenIdx !== -1 && curQueue[chosenIdx]) {
+      playTrack(curQueue[chosenIdx], null, { fromQueue: true, queueIndex: chosenIdx });
+      return;
+    }
+
+    // Queue exhausted!
+    if (repeatModeRef.current === 'all' && curQueue.length > 0) {
+      // Clear played keys for queue cycle when user explicitly requested Repeat All
+      playedKeysRef.current = new Set();
+      playTrack(curQueue[0], null, { fromQueue: true, queueIndex: 0 });
+      return;
+    }
+
+    // Autoplay continuous discovery: fetch MORE unplayed related tracks for the current song!
+    if (isAutoplayRef.current && activeTrack) {
+      const reqSnapshot = playRequestIdRef.current;
+      const liveRel = await fetchRelatedMusic(activeTrack, playedKeysRef.current);
+      if (playRequestIdRef.current !== reqSnapshot) return;
+
+      const latestQueue = queueRef.current || [];
+      const livePool = deduplicateTracks(
+        [...(liveRel?.youMightLike || []), ...(liveRel?.moreFromArtist || [])],
+        playedKeysRef.current,
+        { filterDerivatives: true, seedTrack: activeTrack }
+      ).filter(t => !badUrlsRef.current.has(t.audioUrl));
+
+      if (livePool.length > 0) {
+        const updatedQueue = [...latestQueue, ...livePool.slice(0, 10)];
+        setQueue(updatedQueue);
+        queueRef.current = updatedQueue;
+        const nextIndex = latestQueue.length;
+        playTrack(updatedQueue[nextIndex], null, { fromQueue: true, queueIndex: nextIndex });
+        return;
+      }
+
+      // Local similarity fallback for offline edge case
+      const localUnplayed = getInstantRelatedTracks(activeTrack, playedKeysRef.current);
+      if (localUnplayed.length > 0) {
+        const updatedQueue = [...latestQueue, ...localUnplayed];
+        setQueue(updatedQueue);
+        queueRef.current = updatedQueue;
+        const nextIndex = latestQueue.length;
+        playTrack(updatedQueue[nextIndex], null, { fromQueue: true, queueIndex: nextIndex });
+        return;
+      }
+    }
+
+    // Absolute last resort if every single online + offline track was heard (>30+ songs): reset session played history EXCEPT currentTrack so a different song plays cleanly
+    const currentKeys = new Set(extractDedupKeys(activeTrack));
+    playedKeysRef.current = currentKeys;
+    playedOrderRef.current = activeTrack ? [activeTrack] : [];
+    const freshStart = getInstantRelatedTracks(activeTrack, currentKeys);
+    if (freshStart.length > 0) {
+      const resetQ = [...curQueue, ...freshStart.slice(0, 6)];
+      setQueue(resetQ);
+      queueRef.current = resetQ;
+      playTrack(resetQ[curQueue.length], null, { fromQueue: true, queueIndex: curQueue.length });
+    }
   }, [playTrack]);
 
   const seekTo = useCallback((seconds) => {
     const audio = audioRef.current;
     if (audio && !isNaN(seconds)) {
-      const liveDuration = (audio.duration && !isNaN(audio.duration) && audio.duration > 0) ? audio.duration : duration;
+      const liveDuration = (audio.duration && !isNaN(audio.duration) && audio.duration > 0)
+        ? audio.duration
+        : durationRef.current;
       const safeTime = Math.max(0, Math.min(seconds, liveDuration));
       try {
         audio.currentTime = safeTime;
@@ -283,21 +542,23 @@ export function PlayerProvider({ children }) {
         console.warn('Seek error:', err);
       }
       setCurrentTime(safeTime);
+      currentTimeRef.current = safeTime;
     }
-  }, [duration]);
+  }, []);
 
   const handlePrevTrack = useCallback(() => {
     const curQueue = queueRef.current;
     if (!curQueue || curQueue.length === 0) return;
     const audio = audioRef.current;
-    // If track has been playing for more than 3 seconds, restart it first like Spotify
+    // Spotify/Apple convention: if >3s into song, restart current song first
     if (audio && audio.currentTime > 3) {
       seekTo(0);
       return;
     }
-    const prevIdx = (currentIndexRef.current - 1 + curQueue.length) % curQueue.length;
-    setCurrentIndex(prevIdx);
-    playTrack(curQueue[prevIdx]);
+    const prevIdx = currentIndexRef.current > 0
+      ? currentIndexRef.current - 1
+      : curQueue.length - 1;
+    playTrack(curQueue[prevIdx], null, { fromQueue: true, queueIndex: prevIdx });
   }, [playTrack, seekTo]);
 
   const togglePlay = useCallback(() => {
@@ -309,6 +570,9 @@ export function PlayerProvider({ children }) {
       audio.pause();
       setIsPlaying(false);
     } else {
+      // Switching back to Song mode if user hits play while Video iframe was open
+      setPlayerMediaMode('song');
+
       if (!audio.src || audio.src === '' || audio.src === 'about:blank') {
         audio.src = track.audioUrl || LOCAL_CATALOG[0].audioUrl;
         audio.load();
@@ -319,7 +583,7 @@ export function PlayerProvider({ children }) {
           setIsPlaying(true);
         }).catch(err => {
           if (err.name !== 'AbortError') {
-            console.warn("Play error:", err);
+            console.warn('Play error:', err);
           }
           setIsPlaying(false);
         });
@@ -329,43 +593,62 @@ export function PlayerProvider({ children }) {
 
   const seekForward10 = useCallback(() => {
     const audio = audioRef.current;
-    const cur = (audio && !isNaN(audio.currentTime) && audio.currentTime >= 0) ? audio.currentTime : currentTime;
+    const cur = (audio && !isNaN(audio.currentTime) && audio.currentTime >= 0)
+      ? audio.currentTime
+      : currentTimeRef.current;
     seekTo(cur + 10);
-  }, [currentTime, seekTo]);
+  }, [seekTo]);
 
   const seekBackward10 = useCallback(() => {
     const audio = audioRef.current;
-    const cur = (audio && !isNaN(audio.currentTime) && audio.currentTime >= 0) ? audio.currentTime : currentTime;
+    const cur = (audio && !isNaN(audio.currentTime) && audio.currentTime >= 0)
+      ? audio.currentTime
+      : currentTimeRef.current;
     seekTo(cur - 10);
-  }, [currentTime, seekTo]);
+  }, [seekTo]);
 
-  const setVolumeLevel = (val) => {
+  const setVolumeLevel = useCallback((val) => {
+    const safeVol = Math.max(0, Math.min(1, val));
     const audio = audioRef.current;
-    audio.volume = val;
-    setVolume(val);
-    setIsMuted(val === 0);
-  };
+    audio.volume = safeVol;
+    setVolume(safeVol);
+    volumeRef.current = safeVol;
+    setIsMuted(safeVol === 0);
+    isMutedRef.current = safeVol === 0;
+    try {
+      localStorage.setItem(STORAGE_KEYS.VOLUME, String(safeVol));
+    } catch {
+      // ignore
+    }
+  }, []);
 
-  const toggleMute = () => {
+  const toggleMute = useCallback(() => {
     const audio = audioRef.current;
-    if (isMuted) {
-      audio.volume = volume > 0 ? volume : 0.85;
+    if (isMutedRef.current) {
+      const target = volumeRef.current > 0 ? volumeRef.current : 0.85;
+      audio.volume = target;
+      setVolume(target);
+      volumeRef.current = target;
       setIsMuted(false);
+      isMutedRef.current = false;
     } else {
       audio.volume = 0;
       setIsMuted(true);
+      isMutedRef.current = true;
     }
-  };
+  }, []);
 
-  const setPlaybackRate = (rate) => {
+  const setPlaybackRate = useCallback((rate) => {
     const audio = audioRef.current;
     if (audio) {
       audio.playbackRate = rate;
       setPlaybackRateState(rate);
+      playbackRateRef.current = rate;
+      showToast(`Playback speed set to ${rate}x`);
     }
-  };
+  }, [showToast]);
 
-  const setTimerMinutes = (mins) => {
+  const setTimerMinutes = useCallback((mins) => {
     if (sleepTimerIntervalRef.current) {
       clearInterval(sleepTimerIntervalRef.current);
       sleepTimerIntervalRef.current = null;
@@ -373,15 +656,18 @@ export function PlayerProvider({ children }) {
 
     if (!mins) {
       setSleepTimer(null);
+      showToast('Sleep timer turned off');
       return;
     }
 
     if (mins === 'end') {
       setSleepTimer('end');
+      showToast('Music will stop after this song');
       return;
     }
 
     setSleepTimer(mins);
+    showToast(`Sleep timer set for ${mins} minutes`);
     let secondsLeft = mins * 60;
     sleepTimerIntervalRef.current = setInterval(() => {
       secondsLeft -= 1;
@@ -397,12 +683,44 @@ export function PlayerProvider({ children }) {
         setSleepTimer(Math.ceil(secondsLeft / 60));
       }
     }, 1000);
-  };
+  }, [showToast]);
 
-  // Direct HTML5 Audio Events
+  const toggleLike = useCallback((trackInput) => {
+    const trackObj = typeof trackInput === 'object'
+      ? trackInput
+      : (currentTrackRef.current?.id === trackInput
+          ? currentTrackRef.current
+          : queueRef.current.find(t => t.id === trackInput) ||
+            LOCAL_CATALOG.find(t => t.id === trackInput));
+
+    const targetId = typeof trackInput === 'string' ? trackInput : trackInput?.id;
+    if (!targetId) return;
+
+    const alreadyLiked = likedTrackIdsRef.current.has(targetId);
+    showToast(alreadyLiked ? 'Removed from Liked Songs' : 'Added to Liked Songs');
+
+    setLikedTracks(prev => {
+      const exists = prev.some(t => t.id === targetId);
+      let updated;
+      if (exists) {
+        updated = prev.filter(t => t.id !== targetId);
+      } else {
+        const toSave = trackObj || { id: targetId, title: 'Liked Track', artist: 'Artist', artwork: LOCAL_CATALOG[0].artwork };
+        updated = [toSave, ...prev];
+      }
+      try {
+        localStorage.setItem(STORAGE_KEYS.LIKED, JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return updated;
+    });
+  }, [showToast]);
+
+  // Direct HTML5 Audio Events (mounted ONCE cleanly with stable refs)
   useEffect(() => {
     const audio = audioRef.current;
-    audio.volume = volume;
+    audio.volume = volumeRef.current;
 
     const onPlay = () => {
       setIsPlaying(true);
@@ -412,19 +730,22 @@ export function PlayerProvider({ children }) {
     const onPause = () => {
       setIsPlaying(false);
     };
-    
+
     const onTimeUpdate = () => {
       if (audio.currentTime !== undefined) {
         setCurrentTime(audio.currentTime);
+        currentTimeRef.current = audio.currentTime;
       }
       if (audio.duration && !isNaN(audio.duration) && audio.duration > 0) {
         setDuration(audio.duration);
+        durationRef.current = audio.duration;
       }
     };
 
     const onLoadedMetadata = () => {
       if (audio.duration && !isNaN(audio.duration) && audio.duration > 0) {
         setDuration(audio.duration);
+        durationRef.current = audio.duration;
       }
     };
 
@@ -436,28 +757,27 @@ export function PlayerProvider({ children }) {
 
     const onEnded = () => {
       setIsPlaying(false);
-      // Sleep timer check
       if (sleepTimerRef.current === 'end') {
         setSleepTimer(null);
         return;
       }
-
-      if (repeatModeRef.current === 'one') {
-        audio.currentTime = 0;
-        audio.play().catch(err => console.warn(err));
-      } else {
-        handleNextTrack();
-      }
+      handleNextTrack({ fromEnded: true });
     };
 
-    const onError = (e) => {
-      console.warn("Audio playback error event, auto-advancing to next track:", e);
+    const onError = () => {
+      // Mark failed stream & recover smoothly without skipping intentional switch
+      const reqSnapshot = playRequestIdRef.current;
+      if (audio.src) {
+        badUrlsRef.current.add(audio.src);
+      }
       setIsBuffering(false);
       setIsPlaying(false);
-      // Auto-recover so the player never freezes on broken streams
+
       setTimeout(() => {
-        handleNextTrack();
-      }, 800);
+        if (playRequestIdRef.current === reqSnapshot) {
+          handleNextTrack();
+        }
+      }, 700);
     };
 
     audio.addEventListener('play', onPlay);
@@ -469,17 +789,16 @@ export function PlayerProvider({ children }) {
     audio.addEventListener('ended', onEnded);
     audio.addEventListener('error', onError);
 
-    // Set MediaSession action handlers
     if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
       try {
         navigator.mediaSession.setActionHandler('play', togglePlay);
         navigator.mediaSession.setActionHandler('pause', togglePlay);
         navigator.mediaSession.setActionHandler('previoustrack', handlePrevTrack);
-        navigator.mediaSession.setActionHandler('nexttrack', handleNextTrack);
+        navigator.mediaSession.setActionHandler('nexttrack', () => handleNextTrack());
         navigator.mediaSession.setActionHandler('seekforward', seekForward10);
         navigator.mediaSession.setActionHandler('seekbackward', seekBackward10);
-      } catch (e) {
-        console.warn("MediaSession action handler error:", e);
+      } catch {
+        // ignore unsupported handlers
       }
     }
 
@@ -493,12 +812,11 @@ export function PlayerProvider({ children }) {
       audio.removeEventListener('ended', onEnded);
       audio.removeEventListener('error', onError);
     };
-  }, [handleNextTrack, handlePrevTrack, togglePlay, volume]);
+  }, [handleNextTrack, handlePrevTrack, seekBackward10, seekForward10, togglePlay]);
 
-  // Global Keyboard Shortcuts
+  // Global Keyboard Shortcuts (mounted cleanly without tearing down every 250ms)
   useEffect(() => {
     const handleKeyDown = (e) => {
-      // Don't trigger shortcuts when user is typing in search or input fields
       if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
 
       if (e.code === 'Space') {
@@ -506,24 +824,28 @@ export function PlayerProvider({ children }) {
         togglePlay();
       } else if (e.code === 'ArrowRight') {
         e.preventDefault();
-        const cur = audioRef.current && !isNaN(audioRef.current.currentTime) ? audioRef.current.currentTime : currentTime;
+        const cur = audioRef.current && !isNaN(audioRef.current.currentTime)
+          ? audioRef.current.currentTime
+          : currentTimeRef.current;
         seekTo(cur + 5);
       } else if (e.code === 'ArrowLeft') {
         e.preventDefault();
-        const cur = audioRef.current && !isNaN(audioRef.current.currentTime) ? audioRef.current.currentTime : currentTime;
+        const cur = audioRef.current && !isNaN(audioRef.current.currentTime)
+          ? audioRef.current.currentTime
+          : currentTimeRef.current;
         seekTo(cur - 5);
       } else if (e.code === 'ArrowUp') {
         e.preventDefault();
-        setVolumeLevel(Math.min(1, volume + 0.05));
+        setVolumeLevel(Math.min(1, volumeRef.current + 0.05));
       } else if (e.code === 'ArrowDown') {
         e.preventDefault();
-        setVolumeLevel(Math.max(0, volume - 0.05));
+        setVolumeLevel(Math.max(0, volumeRef.current - 0.05));
       } else if (e.code === 'KeyM') {
         e.preventDefault();
         toggleMute();
       } else if (e.code === 'KeyL') {
         if (currentTrackRef.current) {
-          toggleLike(currentTrackRef.current.id);
+          toggleLike(currentTrackRef.current);
         }
       } else if (e.code === 'KeyF') {
         setIsExpandedPlayerOpen(prev => !prev);
@@ -532,33 +854,133 @@ export function PlayerProvider({ children }) {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentTime, duration, volume, togglePlay]);
+  }, [seekTo, setVolumeLevel, toggleLike, toggleMute, togglePlay]);
 
-  const toggleLike = (trackId) => {
-    setLikedTrackIds(prev => {
-      const next = new Set(prev);
-      if (next.has(trackId)) {
-        next.delete(trackId);
-      } else {
-        next.add(trackId);
+  // Cleanup timers on unmount
+  useEffect(() => {
+    return () => {
+      if (sleepTimerIntervalRef.current) clearInterval(sleepTimerIntervalRef.current);
+      if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+    };
+  }, []);
+
+  const addToQueue = useCallback((track) => {
+    if (!track) return;
+    const flagged = { ...track, _userQueued: true };
+    setQueue(prev => {
+      // Avoid putting exact duplicate adjacent/already upcoming
+      const ahead = prev.slice(currentIndexRef.current + 1);
+      if (ahead.some(t => t.id === track.id)) {
+        return prev;
       }
+      const next = [...prev, flagged];
+      queueRef.current = next;
       return next;
     });
-  };
+    showToast(`Added "${track.title}" to queue`);
+  }, [showToast]);
 
-  const addToQueue = (track) => {
-    setQueue(prev => [...prev, track]);
-  };
-
-  const playNextInQueue = (track) => {
+  const playNextInQueue = useCallback((track) => {
+    if (!track) return;
+    const flagged = { ...track, _userQueued: true };
     setQueue(prev => {
+      const insertPos = currentIndexRef.current + 1;
+      const before = prev.slice(0, insertPos);
+      // Remove if it appeared later in upcoming tail so it cleanly moves up
+      const after = prev.slice(insertPos).filter(t => t.id !== track.id);
+      const next = [...before, flagged, ...after];
+      queueRef.current = next;
+      return next;
+    });
+    showToast(`Playing "${track.title}" next`);
+  }, [showToast]);
+
+  const removeFromQueue = useCallback((idx) => {
+    const curIdx = currentIndexRef.current;
+    if (idx === curIdx || idx < 0 || idx >= queueRef.current.length) return;
+    setQueue(prev => {
+      if (idx < 0 || idx >= prev.length) return prev;
       const copy = [...prev];
-      copy.splice(currentIndexRef.current + 1, 0, track);
+      copy.splice(idx, 1);
       return copy;
     });
-  };
+    if (idx < curIdx) {
+      const shifted = curIdx - 1;
+      setCurrentIndex(shifted);
+      currentIndexRef.current = shifted;
+    }
+  }, []);
 
-  const handleSearch = async (query) => {
+  // Custom Playlist Operations
+  const createPlaylist = useCallback((name) => {
+    const clean = (name || '').trim();
+    if (!clean) return null;
+    const newPl = {
+      id: `user-pl-${Date.now()}`,
+      name: clean,
+      songs: []
+    };
+    setUserPlaylists(prev => {
+      const updated = [newPl, ...prev];
+      try {
+        localStorage.setItem(STORAGE_KEYS.PLAYLISTS, JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return updated;
+    });
+    showToast(`Playlist "${clean}" created`);
+    return newPl;
+  }, [showToast]);
+
+  const addTrackToPlaylist = useCallback((playlistId, track) => {
+    if (!playlistId || !track) return;
+    setUserPlaylists(prev => {
+      const updated = prev.map(pl => {
+        if (pl.id !== playlistId) return pl;
+        if (pl.songs.some(s => s.id === track.id)) return pl;
+        return { ...pl, songs: [...pl.songs, track] };
+      });
+      try {
+        localStorage.setItem(STORAGE_KEYS.PLAYLISTS, JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return updated;
+    });
+    showToast(`Added "${track.title}" to playlist`);
+  }, [showToast]);
+
+  const removeTrackFromPlaylist = useCallback((playlistId, trackId) => {
+    setUserPlaylists(prev => {
+      const updated = prev.map(pl => {
+        if (pl.id !== playlistId) return pl;
+        return { ...pl, songs: pl.songs.filter(s => s.id !== trackId) };
+      });
+      try {
+        localStorage.setItem(STORAGE_KEYS.PLAYLISTS, JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return updated;
+    });
+  }, []);
+
+  const deletePlaylist = useCallback((playlistId) => {
+    setUserPlaylists(prev => {
+      const updated = prev.filter(pl => pl.id !== playlistId);
+      try {
+        localStorage.setItem(STORAGE_KEYS.PLAYLISTS, JSON.stringify(updated));
+      } catch {
+        // ignore
+      }
+      return updated;
+    });
+    showToast('Playlist deleted');
+  }, [showToast]);
+
+  const handleSearch = useCallback(async (query, autoPlayTop = false) => {
+    const reqId = ++searchRequestIdRef.current;
     setSearchQuery(query);
     if (!query || !query.trim()) {
       setIsSearching(false);
@@ -574,16 +996,24 @@ export function PlayerProvider({ children }) {
 
     setIsSearching(true);
     const results = await searchMusic(query);
+    if (searchRequestIdRef.current !== reqId) return;
     setSearchResults(results);
     setIsSearching(false);
-  };
 
-  const clearHistory = () => {
+    if (autoPlayTop && results?.songs?.[0]) {
+      playTrack(results.songs[0], null, { sourceName: `${results.songs[0].title} Radio` });
+    }
+  }, [playTrack]);
+
+  const clearHistory = useCallback(() => {
     setHistory([]);
     try {
-      localStorage.removeItem('flipkart_music_history');
-    } catch (e) {}
-  };
+      localStorage.removeItem(STORAGE_KEYS.HISTORY);
+    } catch {
+      // ignore
+    }
+    showToast('Listening history cleared');
+  }, [showToast]);
 
   return (
     <PlayerContext.Provider
@@ -602,22 +1032,28 @@ export function PlayerProvider({ children }) {
         playerMediaMode,
         isFullSongEngine,
         queue,
+        queueSource,
+        isPlaylistQueue,
         history,
         currentIndex,
         isShuffle,
         repeatMode,
+        likedTracks,
         likedTrackIds,
+        userPlaylists,
         isExpandedPlayerOpen,
         expandedTab,
+        toastMessage,
         searchQuery,
         isSearching,
         searchResults,
         activeFilter,
         relatedData,
         isAutoplay,
-        
+
         playTrack,
         startRadio,
+        refreshRelatedQueue,
         togglePlay,
         handleNextTrack,
         handlePrevTrack,
@@ -633,9 +1069,24 @@ export function PlayerProvider({ children }) {
         setIsAutoplay,
         addToQueue,
         playNextInQueue,
+        removeFromQueue,
+        createPlaylist,
+        addTrackToPlaylist,
+        removeTrackFromPlaylist,
+        deletePlaylist,
         clearHistory,
-        setIsShuffle,
-        setRepeatMode,
+        showToast,
+        setIsShuffle: (val) => {
+          setIsShuffle(val);
+          isShuffleRef.current = val;
+          showToast(val ? 'Shuffle enabled (Zero-repeat smart shuffle)' : 'Shuffle turned off');
+        },
+        setRepeatMode: (mode) => {
+          setRepeatMode(mode);
+          repeatModeRef.current = mode;
+          const label = mode === 'one' ? 'Repeat: Current Song' : mode === 'all' ? 'Repeat: Queue' : 'Repeat: Off';
+          showToast(label);
+        },
         setPlayerMediaMode,
         setIsExpandedPlayerOpen,
         setExpandedTab,

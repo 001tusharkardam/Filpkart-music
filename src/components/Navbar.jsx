@@ -1,44 +1,73 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Search, Mic, MicOff, X, Cast, Bell, Music, Sparkles, LogOut, ShieldCheck, User, Settings, Sliders, Radio } from 'lucide-react';
+import {
+  Search,
+  Mic,
+  MicOff,
+  X,
+  Cast,
+  Bell,
+  Music,
+  Sparkles,
+  LogOut,
+  ShieldCheck,
+  User,
+  Sliders,
+  Radio,
+  Volume2,
+  CheckCircle2,
+  Play
+} from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { useAuth } from '../context/AuthContext';
+import { LOCAL_CATALOG } from '../services/localCatalog';
+
+const DEFAULT_AVATAR = 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=300';
 
 export default function Navbar() {
-  const { searchQuery, handleSearch } = usePlayer();
-  const { currentUser, logout, setIsProfileModalOpen } = useAuth();
+  const { searchQuery, handleSearch, playTrack, audioQuality, setAudioQuality, showToast } = usePlayer();
+  const { currentUser, logout, openProfileModal } = useAuth();
   const [localQuery, setLocalQuery] = useState(searchQuery);
   const [isFocused, setIsFocused] = useState(false);
   const [isListening, setIsListening] = useState(false);
   const [speechTranscript, setSpeechTranscript] = useState('');
   const [voiceNotice, setVoiceNotice] = useState('');
   const [showProfileMenu, setShowProfileMenu] = useState(false);
-  const searchInputRef = useRef(null);
-  const profileMenuRef = useRef(null);
-  const recognitionRef = useRef(null);
+  const [showCastMenu, setShowCastMenu] = useState(false);
+  const [showBellMenu, setShowBellMenu] = useState(false);
+  const [hasUnreadBell, setHasUnreadBell] = useState(true);
 
-  // Sync internal state with context
+  const searchInputRef = useRef(null);
+  const navRightRef = useRef(null);
+  const recognitionRef = useRef(null);
+  const searchDebounceRef = useRef(null);
+  const transcriptRef = useRef('');
+
   useEffect(() => {
     setLocalQuery(searchQuery);
   }, [searchQuery]);
 
-  // Close profile dropdown on outside click
+  // Close dropdown popovers on outside click
   useEffect(() => {
     const handleOutsideClick = (e) => {
-      if (profileMenuRef.current && !profileMenuRef.current.contains(e.target)) {
+      if (navRightRef.current && !navRightRef.current.contains(e.target)) {
         setShowProfileMenu(false);
+        setShowCastMenu(false);
+        setShowBellMenu(false);
       }
     };
     document.addEventListener('mousedown', handleOutsideClick);
     return () => document.removeEventListener('mousedown', handleOutsideClick);
   }, []);
 
-  // Cleanup speech recognition on unmount
   useEffect(() => {
     return () => {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
       if (recognitionRef.current) {
         try {
           recognitionRef.current.abort();
-        } catch (e) {}
+        } catch {
+          // ignore
+        }
       }
     };
   }, []);
@@ -46,15 +75,48 @@ export default function Navbar() {
   const onChangeInput = (e) => {
     const val = e.target.value;
     setLocalQuery(val);
-    handleSearch(val);
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+    if (!val.trim()) {
+      handleSearch('');
+      return;
+    }
+    searchDebounceRef.current = setTimeout(() => {
+      handleSearch(val);
+    }, 280);
+  };
+
+  const handleSearchKeyDown = (e) => {
+    if (e.key === 'Enter' && localQuery.trim()) {
+      if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
+      handleSearch(localQuery);
+      setIsFocused(false);
+    }
   };
 
   const handleClear = () => {
+    if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
     setLocalQuery('');
     handleSearch('');
     if (searchInputRef.current) {
       searchInputRef.current.focus();
     }
+  };
+
+  // Process spoken voice transcript intelligently
+  const executeVoiceQuery = (rawTranscript) => {
+    const text = (rawTranscript || '').trim();
+    if (!text) return;
+
+    const wantsDirectPlay = /^(play|bajao|chalao|suno)\b|\b(bajao|chalao|chala do|suna do)$/i.test(text);
+    const cleanText = text
+      .replace(/^(play|bajao|chalao|search for|listen to|suno|gana)\s+/i, '')
+      .replace(/\s+(bajao|chalao|chala do|suna do|song|gana)$/i, '')
+      .trim();
+
+    const finalQuery = cleanText || text;
+    setLocalQuery(finalQuery);
+    handleSearch(finalQuery, wantsDirectPlay);
+    setIsListening(false);
   };
 
   // Real Web Speech API Microphone Activation
@@ -76,72 +138,84 @@ export default function Navbar() {
       recognitionRef.current = recognition;
       recognition.continuous = false;
       recognition.interimResults = true;
-      recognition.lang = 'hi-IN'; // Works seamlessly for Hindi & English song names
+      recognition.lang = 'hi-IN';
 
       recognition.onstart = () => {
+        transcriptRef.current = '';
         setIsListening(true);
         setSpeechTranscript('');
         setVoiceNotice('');
       };
 
       recognition.onresult = (event) => {
-        let transcript = '';
-        for (let i = event.resultIndex; i < event.results.length; i++) {
-          transcript += event.results[i][0].transcript;
+        let interim = '';
+        let finalText = '';
+
+        for (let i = 0; i < event.results.length; i++) {
+          const piece = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalText += piece + ' ';
+          } else {
+            interim += piece;
+          }
         }
-        setSpeechTranscript(transcript);
 
-        if (event.results[0].isFinal || transcript.trim().length > 0) {
-          // Clean prefixes like "play", "gana bajao", "song", etc.
-          const cleanText = transcript
-            .replace(/^(play|bajao|chalao|search for|listen to|suno)\s+/i, '')
-            .replace(/\s+(bajao|chalao|song|gana)$/i, '')
-            .trim();
+        const display = (finalText || interim).trim();
+        transcriptRef.current = display;
+        setSpeechTranscript(display);
 
-          setLocalQuery(cleanText || transcript);
-          handleSearch(cleanText || transcript);
-
-          // Auto-close modal after user finishes speaking
-          setTimeout(() => {
-            setIsListening(false);
-          }, 1200);
+        if (finalText.trim().length > 0) {
+          executeVoiceQuery(finalText.trim());
+          try {
+            recognition.stop();
+          } catch {
+            // ignore
+          }
         }
       };
 
       recognition.onerror = (event) => {
-        console.warn('Speech recognition error:', event.error);
         if (event.error === 'not-allowed') {
           setVoiceNotice('Microphone permission denied. Please allow microphone access in browser settings.');
         } else if (event.error === 'no-speech') {
-          setVoiceNotice('No speech detected. Please speak louder or tap again.');
-        } else {
+          setVoiceNotice('No speech detected. Please speak clearly and tap mic again.');
+        } else if (event.error !== 'aborted') {
           setVoiceNotice(`Voice recognition error: ${event.error}`);
         }
-        setTimeout(() => {
-          setIsListening(false);
-          setVoiceNotice('');
-        }, 3000);
+        setIsListening(false);
+        setTimeout(() => setVoiceNotice(''), 3500);
       };
 
       recognition.onend = () => {
-        // Keep listening state synced
+        // If user stopped speaking while interim transcript existed, still execute search cleanly
+        if (transcriptRef.current && isListening) {
+          executeVoiceQuery(transcriptRef.current);
+        } else {
+          setIsListening(false);
+        }
       };
 
       recognition.start();
-    } catch (err) {
-      console.warn('Failed to start speech recognition:', err);
+    } catch {
       setVoiceNotice('Could not open microphone. Please check browser permissions.');
       setIsListening(false);
+      setTimeout(() => setVoiceNotice(''), 3500);
     }
   };
 
   const stopVoiceSearch = () => {
+    const pending = transcriptRef.current;
     if (recognitionRef.current) {
       try {
         recognitionRef.current.stop();
-      } catch (e) {}
+      } catch {
+        // ignore
+      }
     }
     setIsListening(false);
+    if (pending && pending.trim().length > 1) {
+      executeVoiceQuery(pending);
+    }
   };
 
   const toggleVoiceSearch = () => {
@@ -152,19 +226,26 @@ export default function Navbar() {
     }
   };
 
-  // Autocomplete sample suggestions
   const suggestions = [
     'Kesariya Arijit Singh',
     'Tauba Tauba Karan Aujla',
+    'O Maahi Dunki',
+    '52 Bars Karan Aujla',
     'AP Dhillon Excuses',
     'Starboy The Weeknd',
     'Chaleya Arijit Singh',
     'Heeriye Arijit Singh',
     'Blinding Lights The Weeknd',
-    'Shape of You Ed Sheeran',
-    'Top Punjabi Hits 2026',
-    'Bollywood Romantic Songs'
+    'Shayad Arijit Singh',
+    'Save Your Tears The Weeknd'
   ].filter(s => s.toLowerCase().includes(localQuery.toLowerCase()) && localQuery.trim().length > 0);
+
+  const newReleaseAlerts = [
+    LOCAL_CATALOG[20], // O Maahi
+    LOCAL_CATALOG[22], // Admirin You
+    LOCAL_CATALOG[2],  // Tauba Tauba
+    LOCAL_CATALOG[1]   // Chaleya
+  ].filter(Boolean);
 
   return (
     <nav className="navbar">
@@ -194,6 +275,7 @@ export default function Navbar() {
             placeholder="Search songs, artists, albums, playlists..."
             value={localQuery}
             onChange={onChangeInput}
+            onKeyDown={handleSearchKeyDown}
             onFocus={() => setIsFocused(true)}
             onBlur={() => setTimeout(() => setIsFocused(false), 200)}
           />
@@ -232,24 +314,113 @@ export default function Navbar() {
       </div>
 
       {/* Right: Actions & Profile */}
-      <div className="nav-right" ref={profileMenuRef}>
-        <button className="icon-btn" title="Cast to device">
-          <Cast size={20} />
-        </button>
-        <button className="icon-btn notification-btn" title="Notifications">
-          <Bell size={20} />
-          <span className="badge-dot" />
-        </button>
+      <div className="nav-right" ref={navRightRef}>
+        {/* Audio Output / Cast Popover */}
+        <div className="nav-action-wrap">
+          <button
+            className={`icon-btn ${showCastMenu ? 'active-nav-btn' : ''}`}
+            onClick={() => {
+              setShowCastMenu(!showCastMenu);
+              setShowBellMenu(false);
+              setShowProfileMenu(false);
+            }}
+            title="Connect & Audio Quality"
+          >
+            <Cast size={20} />
+          </button>
+
+          {showCastMenu && (
+            <div className="nav-popover-menu glass-panel">
+              <div className="popover-head">
+                <Volume2 size={16} color="var(--flipkart-yellow)" />
+                <span>Audio Output & Quality</span>
+              </div>
+              <div className="device-active-row">
+                <CheckCircle2 size={15} color="#2ed573" />
+                <div>
+                  <span className="dev-title">This Device (Browser HD Audio)</span>
+                  <span className="dev-sub">{audioQuality} Studio Stream Ready</span>
+                </div>
+              </div>
+              <div className="dropdown-divider" />
+              <span className="popover-label">Streaming Bitrate</span>
+              {['320kbps', '160kbps', '96kbps'].map(q => (
+                <button
+                  key={q}
+                  className={`popover-opt-btn ${audioQuality === q ? 'selected' : ''}`}
+                  onClick={() => {
+                    setAudioQuality(q);
+                    showToast(`Streaming quality set to ${q}`);
+                    setShowCastMenu(false);
+                  }}
+                >
+                  <span>{q === '320kbps' ? '320kbps Ultra HD' : q === '160kbps' ? '160kbps High' : '96kbps Data Saver'}</span>
+                  {audioQuality === q && <CheckCircle2 size={14} color="var(--flipkart-yellow)" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Notifications / New Releases */}
+        <div className="nav-action-wrap">
+          <button
+            className={`icon-btn notification-btn ${showBellMenu ? 'active-nav-btn' : ''}`}
+            onClick={() => {
+              setShowBellMenu(!showBellMenu);
+              setHasUnreadBell(false);
+              setShowCastMenu(false);
+              setShowProfileMenu(false);
+            }}
+            title="New Releases & Notifications"
+          >
+            <Bell size={20} />
+            {hasUnreadBell && <span className="badge-dot" />}
+          </button>
+
+          {showBellMenu && (
+            <div className="nav-popover-menu nav-bell-popover glass-panel">
+              <div className="popover-head">
+                <Sparkles size={16} color="var(--flipkart-yellow)" />
+                <span>Trending & New Releases</span>
+              </div>
+              <div className="bell-releases-list">
+                {newReleaseAlerts.map(track => (
+                  <div
+                    key={track.id}
+                    className="bell-release-row"
+                    onClick={() => {
+                      playTrack(track);
+                      setShowBellMenu(false);
+                    }}
+                  >
+                    <img src={track.artwork} alt={track.title} className="bell-thumb" />
+                    <div className="bell-meta">
+                      <span className="bell-title">{track.title}</span>
+                      <span className="bell-artist">{track.artist}</span>
+                    </div>
+                    <Play size={15} fill="currentColor" color="var(--flipkart-yellow)" />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
 
         {/* Profile Pill & Dropdown */}
         <div className="profile-container">
           <div
             className="user-profile-badge"
-            onClick={() => setShowProfileMenu(!showProfileMenu)}
+            onClick={() => {
+              setShowProfileMenu(!showProfileMenu);
+              setShowCastMenu(false);
+              setShowBellMenu(false);
+            }}
             title="Click to view Profile & Settings"
           >
             <img
-              src={currentUser?.avatar || 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=300'}
+              src={currentUser?.avatar || DEFAULT_AVATAR}
+              onError={(e) => { e.currentTarget.src = DEFAULT_AVATAR; }}
               alt={currentUser?.name || 'User'}
               className="user-avatar-img"
             />
@@ -262,7 +433,8 @@ export default function Navbar() {
             <div className="profile-dropdown glass-panel">
               <div className="dropdown-user-header">
                 <img
-                  src={currentUser?.avatar || 'https://images.pexels.com/photos/220453/pexels-photo-220453.jpeg?auto=compress&cs=tinysrgb&w=300'}
+                  src={currentUser?.avatar || DEFAULT_AVATAR}
+                  onError={(e) => { e.currentTarget.src = DEFAULT_AVATAR; }}
                   alt="avatar"
                   className="dropdown-avatar"
                 />
@@ -283,7 +455,7 @@ export default function Navbar() {
                   className="dropdown-link-btn"
                   onClick={() => {
                     setShowProfileMenu(false);
-                    setIsProfileModalOpen(true);
+                    openProfileModal('profile');
                   }}
                 >
                   <User size={15} />
@@ -294,10 +466,21 @@ export default function Navbar() {
                   className="dropdown-link-btn"
                   onClick={() => {
                     setShowProfileMenu(false);
-                    setIsProfileModalOpen(true);
+                    openProfileModal('authorization');
                   }}
                 >
                   <Sliders size={15} />
+                  <span>Audio Quality ({audioQuality} HD)</span>
+                </button>
+
+                <button
+                  className="dropdown-link-btn"
+                  onClick={() => {
+                    setShowProfileMenu(false);
+                    openProfileModal('privacy');
+                  }}
+                >
+                  <Radio size={15} />
                   <span>Privacy & Security</span>
                 </button>
               </div>
@@ -321,9 +504,19 @@ export default function Navbar() {
 
       {/* Real Web Speech Voice Search Active Modal */}
       {isListening && (
-        <div className="voice-modal-overlay" onClick={stopVoiceSearch}>
+        <div className="voice-modal-overlay" onClick={() => {
+          transcriptRef.current = '';
+          stopVoiceSearch();
+        }}>
           <div className="voice-modal-card glass-panel" onClick={e => e.stopPropagation()}>
-            <button className="voice-modal-close" onClick={stopVoiceSearch} title="Cancel">
+            <button
+              className="voice-modal-close"
+              onClick={() => {
+                transcriptRef.current = '';
+                stopVoiceSearch();
+              }}
+              title="Cancel"
+            >
               <X size={20} />
             </button>
 
@@ -336,7 +529,9 @@ export default function Navbar() {
             <div className="voice-modal-text">
               <h3 className="voice-status-title">Listening to your voice...</h3>
               <p className="voice-live-transcript">
-                {speechTranscript ? `"${speechTranscript}"` : "Say a song, artist or album (e.g. 'Kesariya', 'Diljit Dosanjh', 'Tauba Tauba')"}
+                {speechTranscript
+                  ? `"${speechTranscript}"`
+                  : "Speak any song or say 'Play Kesariya' / 'Tauba Tauba bajao'"}
               </p>
             </div>
 
@@ -348,38 +543,36 @@ export default function Navbar() {
               <span className="v-bar" />
             </div>
 
+            {speechTranscript && (
+              <button
+                type="button"
+                className="voice-chip-btn active-voice-go"
+                onClick={() => executeVoiceQuery(speechTranscript)}
+              >
+                Search "{speechTranscript}"
+              </button>
+            )}
+
             <div className="voice-quick-chips">
               <span className="voice-try-label">Try speaking:</span>
               <button
                 type="button"
                 className="voice-chip-btn"
-                onClick={() => {
-                  setLocalQuery('Arijit Singh');
-                  handleSearch('Arijit Singh');
-                  stopVoiceSearch();
-                }}
+                onClick={() => executeVoiceQuery('play Arijit Singh Kesariya')}
               >
-                Arijit Singh
+                Play Kesariya
               </button>
               <button
                 type="button"
                 className="voice-chip-btn"
-                onClick={() => {
-                  setLocalQuery('Tauba Tauba');
-                  handleSearch('Tauba Tauba');
-                  stopVoiceSearch();
-                }}
+                onClick={() => executeVoiceQuery('play Tauba Tauba')}
               >
-                Tauba Tauba
+                Play Tauba Tauba
               </button>
               <button
                 type="button"
                 className="voice-chip-btn"
-                onClick={() => {
-                  setLocalQuery('Diljit Dosanjh');
-                  handleSearch('Diljit Dosanjh');
-                  stopVoiceSearch();
-                }}
+                onClick={() => executeVoiceQuery('Diljit Dosanjh')}
               >
                 Diljit Dosanjh
               </button>

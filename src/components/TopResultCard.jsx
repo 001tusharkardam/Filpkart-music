@@ -1,6 +1,8 @@
 import React from 'react';
-import { Play, Pause, Radio, MoreVertical, CheckCircle2, Heart } from 'lucide-react';
+import { Play, Pause, Radio, CheckCircle2, Heart } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
+
+const FALLBACK_ART = 'https://c.saavncdn.com/423/Arijit-Singh-All-Time-Best-Hindi-Hit-Love-Songs-Collection-Hindi-2026-20261008160834-500x500.jpg';
 
 export default function TopResultCard({ topResult }) {
   const { currentTrack, isPlaying, playTrack, startRadio, togglePlay, likedTrackIds, toggleLike } = usePlayer();
@@ -27,7 +29,12 @@ export default function TopResultCard({ topResult }) {
 
       <div className="top-result-content">
         <div className="artwork-container" onClick={handlePlayClick}>
-          <img src={song.artwork} alt={song.title} className="top-artwork" />
+          <img
+            src={song.artwork || FALLBACK_ART}
+            onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+            alt={song.title}
+            className="top-artwork"
+          />
           <div className="play-overlay">
             <button className="top-play-btn glow-yellow">
               {isCurrentPlaying ? <Pause size={28} fill="currentColor" /> : <Play size={28} fill="currentColor" className="play-icon-offset" />}
@@ -59,7 +66,7 @@ export default function TopResultCard({ topResult }) {
 
             <button
               className={`action-btn icon-only ${isLiked ? 'liked' : ''}`}
-              onClick={() => toggleLike(song.id)}
+              onClick={() => toggleLike(song)}
               title={isLiked ? 'Unlike' : 'Like'}
             >
               <Heart size={18} fill={isLiked ? '#ff4757' : 'none'} color={isLiked ? '#ff4757' : 'currentColor'} />
@@ -68,7 +75,7 @@ export default function TopResultCard({ topResult }) {
             <button
               className="action-btn icon-only"
               onClick={() => startRadio(song)}
-              title="Start Radio"
+              title="Start Related Radio"
             >
               <Radio size={18} />
             </button>

@@ -3551,7 +3551,1817 @@ export const BUILTIN_ACCURATE_LYRICS = {
       "time": 221.3,
       "text": "ਕਟੇਂ ਤੇਰੇ ਸੰਗ ਆਂ, ਸੰਗ ਆਂ ਰੇ"
     }
+  ],
+  "shayad": [
+    {
+      "time": 0,
+      "text": "♪ (Music Intro) ♪"
+    },
+    {
+      "time": 14.3,
+      "text": "शायद कभी ना कह सकूँ मैं तुमको"
+    },
+    {
+      "time": 21.7,
+      "text": "कहे बिना समझ लो तुम शायद"
+    },
+    {
+      "time": 28.6,
+      "text": "शायद मेरे ख़याल में तुम एक दिन"
+    },
+    {
+      "time": 35.9,
+      "text": "मिलो मुझे कहीं पे गुम शायद"
+    },
+    {
+      "time": 42,
+      "text": "जो तुम ना हो, रहेंगे हम नहीं"
+    },
+    {
+      "time": 49.1,
+      "text": "जो तुम ना हो, रहेंगे हम नहीं"
+    },
+    {
+      "time": 56.5,
+      "text": "ना चाहिए कुछ तुमसे ज़्यादा, तुमसे कम नहीं"
+    },
+    {
+      "time": 63.2,
+      "text": "जो तुम ना हो तो हम भी हम नहीं"
+    },
+    {
+      "time": 70.2,
+      "text": "जो तुम ना हो तो हम भी हम नहीं"
+    },
+    {
+      "time": 77.6,
+      "text": "ना चाहिए कुछ तुमसे ज़्यादा, तुमसे कम नहीं"
+    },
+    {
+      "time": 114.5,
+      "text": "आँखों को ख़्वाब देना"
+    },
+    {
+      "time": 117.8,
+      "text": "ख़ुद ही सवाल करके ख़ुद ही जवाब देना तेरी तरफ़ से"
+    },
+    {
+      "time": 128.6,
+      "text": "बिन काम काम करना"
+    },
+    {
+      "time": 132,
+      "text": "जाना कहीं हो चाहे, हर बार ही गुज़रना तेरी तरफ़ से"
+    },
+    {
+      "time": 142.7,
+      "text": "ये कोशिशें तो होंगी कम नहीं"
+    },
+    {
+      "time": 149.6,
+      "text": "ये कोशिशें तो होंगी कम नहीं"
+    },
+    {
+      "time": 157,
+      "text": "ना चाहिए कुछ तुमसे ज़्यादा, तुमसे कम नहीं"
+    },
+    {
+      "time": 163.8,
+      "text": "जो तुम ना हो, रहेंगे हम नहीं"
+    },
+    {
+      "time": 170.8,
+      "text": "जो तुम ना हो तो हम भी हम नहीं"
+    },
+    {
+      "time": 178.2,
+      "text": "ना चाहिए कुछ तुमसे ज़्यादा, तुमसे कम नहीं"
+    },
+    {
+      "time": 184.9,
+      "text": "जो तुम ना हो"
+    },
+    {
+      "time": 192,
+      "text": "जो तुम ना हो"
+    },
+    {
+      "time": 199.1,
+      "text": "जो तुम ना हो"
+    }
+  ],
+  "channa mereya": [
+    {
+      "time": 1,
+      "text": "अच्छा चलता हूँ, दुआओं में याद रखना"
+    },
+    {
+      "time": 6,
+      "text": "मेरे ज़िक्र का ज़ुबाँ पे स्वाद रखना"
+    },
+    {
+      "time": 21.7,
+      "text": "अच्छा चलता हूँ, दुआओं में याद रखना"
+    },
+    {
+      "time": 27.4,
+      "text": "मेरे ज़िक्र का ज़ुबाँ पे स्वाद रखना"
+    },
+    {
+      "time": 32.7,
+      "text": "दिल के संदूक़ों में मेरे अच्छे काम रखना"
+    },
+    {
+      "time": 37.9,
+      "text": "चिट्ठी-तारों में भी मेरा तू सलाम रखना"
+    },
+    {
+      "time": 44.4,
+      "text": "अँधेरा तेरा मैंने ले लिया"
+    },
+    {
+      "time": 48.5,
+      "text": "मेरा उजला सितारा तेरे नाम किया"
+    },
+    {
+      "time": 54,
+      "text": "ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ, ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ"
+    },
+    {
+      "time": 59.4,
+      "text": "ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ ਬੇਲੀਆ, ਓ ਪਿਆ"
+    },
+    {
+      "time": 64.8,
+      "text": "ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ, ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ"
+    },
+    {
+      "time": 70.2,
+      "text": "ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ ਬੇਲੀਆ, ਓ ਪਿਆ"
+    },
+    {
+      "time": 81.5,
+      "text": "ओ, पिया"
+    },
+    {
+      "time": 92.5,
+      "text": "पिया, पिया"
+    },
+    {
+      "time": 101.8,
+      "text": "ओ, पिया"
+    },
+    {
+      "time": 128.7,
+      "text": "Mmm, महफ़िल में तेरी हम ना रहें जो"
+    },
+    {
+      "time": 135.3,
+      "text": "ग़म तो नहीं है, ग़म तो नहीं है"
+    },
+    {
+      "time": 140.4,
+      "text": "क़िस्से हमारी नज़दीकियों के"
+    },
+    {
+      "time": 145.9,
+      "text": "कम तो नहीं हैं, कम तो नहीं हैं"
+    },
+    {
+      "time": 150.8,
+      "text": "कितनी दफ़ा सुबह को मेरी"
+    },
+    {
+      "time": 155.2,
+      "text": "तेरे आँगन में बैठे मैंने शाम किया"
+    },
+    {
+      "time": 160.6,
+      "text": "ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ, ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ"
+    },
+    {
+      "time": 166.1,
+      "text": "ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ ਬੇਲੀਆ, ਓ ਪਿਆ"
+    },
+    {
+      "time": 171.3,
+      "text": "ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ, ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ"
+    },
+    {
+      "time": 176.8,
+      "text": "ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ ਬੇਲੀਆ, ਓ ਪਿਆ"
+    },
+    {
+      "time": 187.3,
+      "text": "ओ, पिया"
+    },
+    {
+      "time": 192.7,
+      "text": "ओ, पिया"
+    },
+    {
+      "time": 193.7,
+      "text": "(ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ, ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ)"
+    },
+    {
+      "time": 198.2,
+      "text": "(ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ, ਓ ਪਿਆ)"
+    },
+    {
+      "time": 203.2,
+      "text": "(ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ, ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ)"
+    },
+    {
+      "time": 208.6,
+      "text": "(ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ, ਓ ਪਿਆ)"
+    },
+    {
+      "time": 214.4,
+      "text": "तेरे रुख़ से अपना रास्ता मोड़ के चला"
+    },
+    {
+      "time": 228.9,
+      "text": "चंदन हूँ मैं, अपनी खुशबू छोड़ के चला"
+    },
+    {
+      "time": 240.2,
+      "text": "मन की माया रख के तेरे तकिए तले"
+    },
+    {
+      "time": 252.3,
+      "text": "बैरागी-बैरागी का सूती चोला ओढ़ के चला"
+    },
+    {
+      "time": 267.3,
+      "text": "(ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ, ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ)"
+    },
+    {
+      "time": 272.9,
+      "text": "(ਚੰਨਾ ਮੇਰਿਆ-ਮੇਰਿਆ, ਓ ਪਿਆ)"
+    },
+    {
+      "time": 277.6,
+      "text": "ओ, पिया"
+    }
+  ],
+  "tere hawaale": [
+    {
+      "time": 0,
+      "text": "♪ (Music Intro) ♪"
+    },
+    {
+      "time": 3.3,
+      "text": "ਮੈਨੂੰ ਚੜ੍ਹਿਆ ਇਸ਼ਕ ਮੇਂ ਰੰਗ ਤੇਰਾ"
+    },
+    {
+      "time": 17.1,
+      "text": "ਇੱਕ ਹੋ ਗਿਆ ਅੰਗ ਮੇਰਾ, ਅੰਗ ਤੇਰਾ"
+    },
+    {
+      "time": 31.3,
+      "text": "ਰੱਬ ਮਿਲਿਆ, ਜਦ ਮਿਲਿਆ"
+    },
+    {
+      "time": 39.2,
+      "text": "ਮਾਹੀ, ਮੈਨੂੰ ਸੰਗ ਤੇਰਾ"
+    },
+    {
+      "time": 64,
+      "text": "ना होके भी क़रीब तू, हमेशा पास था"
+    },
+    {
+      "time": 72.7,
+      "text": "कि १०० जनम भी देखता मैं तेरा रास्ता"
+    },
+    {
+      "time": 90.6,
+      "text": "ना होके भी क़रीब तू, हमेशा पास था"
+    },
+    {
+      "time": 99.2,
+      "text": "कि १०० जनम भी देखती मैं तेरा रास्ता"
+    },
+    {
+      "time": 107.8,
+      "text": "जो भी है सब मेरा तेरे हवाले कर दिया"
+    },
+    {
+      "time": 116.4,
+      "text": "जिस्म का हर रुआँ तेरे हवाले कर दिया"
+    },
+    {
+      "time": 125.3,
+      "text": "जो भी है सब मेरा तेरे हवाले कर दिया"
+    },
+    {
+      "time": 134,
+      "text": "जिस्म का हर रुआँ तेरे हवाले कर दिया"
+    },
+    {
+      "time": 188,
+      "text": "देखा ज़माना, सारा भरम है"
+    },
+    {
+      "time": 192.4,
+      "text": "इश्क़ इबादत, इश्क़ करम है"
+    },
+    {
+      "time": 196.9,
+      "text": "मेरा ठिकाना तेरी ही दहलीज़ है"
+    },
+    {
+      "time": 203.2,
+      "text": "हो, मैं हूँ दीवारें, छत है पिया तू"
+    },
+    {
+      "time": 209.9,
+      "text": "रब की मुझे नेमत है पिया तू"
+    },
+    {
+      "time": 214.5,
+      "text": "मेरे लिए तू बरकत का तावीज़ है"
+    },
+    {
+      "time": 222.7,
+      "text": "ज़रा कभी मेरी नज़र से ख़ुद को देख भी"
+    },
+    {
+      "time": 231.3,
+      "text": "है चाँद में भी दाग़, पर ना तुझ में एक भी"
+    },
+    {
+      "time": 239.9,
+      "text": "ख़ुद पे हक़ मेरा तेरे हवाले कर दिया"
+    },
+    {
+      "time": 248.5,
+      "text": "जिस्म का हर रुआँ तेरे हवाले कर दिया"
+    },
+    {
+      "time": 257.4,
+      "text": "जो भी है सब मेरा तेरे हवाले कर दिया"
+    },
+    {
+      "time": 266.1,
+      "text": "जिस्म का हर रुआँ तेरे हवाले कर दिया"
+    },
+    {
+      "time": 292.6,
+      "text": "ਮੈਨੂੰ ਚੜ੍ਹਿਆ ਇਸ਼ਕ ਮੇਂ ਰੰਗ ਤੇਰਾ"
+    },
+    {
+      "time": 306.2,
+      "text": "ਇੱਕ ਹੋ ਗਿਆ ਅੰਗ ਮੇਰਾ, ਅੰਗ ਤੇਰਾ"
+    },
+    {
+      "time": 321.6,
+      "text": "ਰੱਬ ਮਿਲਿਆ, ਜਦ ਮਿਲਿਆ"
+    },
+    {
+      "time": 331,
+      "text": "ਮਾਹੀ, ਮੈਨੂੰ ਸੰਗ ਤੇਰਾ"
+    }
+  ],
+  "o maahi": [
+    {
+      "time": 0,
+      "text": "♪ (Music Intro) ♪"
+    },
+    {
+      "time": 16.3,
+      "text": "Yaara, teri kahaani mein ho zikr mera"
+    },
+    {
+      "time": 24.5,
+      "text": "Kahin teri khaamoshi mein ho fikr mera"
+    },
+    {
+      "time": 32.9,
+      "text": "Rukh tera jidhar ka ho, ho udhar mera"
+    },
+    {
+      "time": 41,
+      "text": "Teri baahon talak hi hai yeh safar mera"
+    },
+    {
+      "time": 49.8,
+      "text": "O, maahi, o, maahi, o, maahi, o, maahi"
+    },
+    {
+      "time": 53.8,
+      "text": "O, maahi, o, maahi, o, maahi, o, maahi"
+    },
+    {
+      "time": 58,
+      "text": "Meri wafa pe haq hua tera"
+    },
+    {
+      "time": 64.5,
+      "text": "O, maahi-maahi ve"
+    },
+    {
+      "time": 66.1,
+      "text": "O, maahi, o, maahi, o, maahi, o, maahi"
+    },
+    {
+      "time": 70.3,
+      "text": "O, maahi, o, maahi, o, maahi, o, maahi"
+    },
+    {
+      "time": 74.5,
+      "text": "Lo, main qayamat tak hua tera"
+    },
+    {
+      "time": 82.8,
+      "text": "Lo, main qayamat tak hua tera"
+    },
+    {
+      "time": 107,
+      "text": "Mmm, baaton ko behne do, baahon mein rehne do"
+    },
+    {
+      "time": 111.4,
+      "text": "Hai sukoon inmein"
+    },
+    {
+      "time": 115.7,
+      "text": "Raste wo begaane, jhoothe wo afsaane"
+    },
+    {
+      "time": 119.6,
+      "text": "Tu na ho jinmein"
+    },
+    {
+      "time": 123,
+      "text": "Ho, thodi umar hai, pyaar zyada mera"
+    },
+    {
+      "time": 128,
+      "text": "Kaise, bata, yeh saara tera hoga?"
+    },
+    {
+      "time": 131.8,
+      "text": "Maine mujhe hai tujhko saumpna"
+    },
+    {
+      "time": 139.9,
+      "text": "Aahon pe, baahon pe, raahon, panaahon pe"
+    },
+    {
+      "time": 144,
+      "text": "Aahon pe, baahon pe, saahon, salaahon pe"
+    },
+    {
+      "time": 148.4,
+      "text": "Mere ishq pe haq hua tera"
+    },
+    {
+      "time": 154,
+      "text": "O, maahi-maahi ve"
+    },
+    {
+      "time": 156.3,
+      "text": "O, maahi, o, maahi, o, maahi, o, maahi"
+    },
+    {
+      "time": 160.6,
+      "text": "O, maahi, o, maahi, o, maahi, o, maahi"
+    },
+    {
+      "time": 164.8,
+      "text": "Lo, main qayamat tak hua tera"
+    },
+    {
+      "time": 171,
+      "text": "O, maahi-maahi ve"
+    },
+    {
+      "time": 172.7,
+      "text": "O, maahi, o, maahi, o, maahi, o, maahi"
+    },
+    {
+      "time": 177,
+      "text": "O, maahi, o, maahi, o, maahi, o, maahi"
+    },
+    {
+      "time": 181.3,
+      "text": "Meri wafa pe haq hua tera"
+    },
+    {
+      "time": 189.7,
+      "text": "Lo, main qayamat tak hua tera"
+    },
+    {
+      "time": 197.7,
+      "text": "Lo, main qayamat tak hua tera"
+    },
+    {
+      "time": 201.8,
+      "text": "Lo, main qayamat tak hua tera"
+    },
+    {
+      "time": 206,
+      "text": "Mere ishq pe haq hua tera"
+    },
+    {
+      "time": 209.8,
+      "text": "Lo, main qayamat tak hua tera"
+    },
+    {
+      "time": 213.8,
+      "text": "O, maahi"
+    },
+    {
+      "time": 218.4,
+      "text": "Maahi re"
+    },
+    {
+      "time": 221.7,
+      "text": "O, maahi re"
+    }
+  ],
+  "52 bars": [
+    {
+      "time": 0,
+      "text": "♪ (Music Intro) ♪"
+    },
+    {
+      "time": 3.1,
+      "text": "Man like ikky"
+    },
+    {
+      "time": 14.4,
+      "text": "Vaade karke na kadeeh zubaan mukkri"
+    },
+    {
+      "time": 17.1,
+      "text": "Jehde fukkre ne muhron ohna de layi fukkri"
+    },
+    {
+      "time": 19.9,
+      "text": "Hunn mitran nu shaunk hai ni race'an laun da ni"
+    },
+    {
+      "time": 23.3,
+      "text": "Ni meri khinch la lagaam mainu aankhe nukkri"
+    },
+    {
+      "time": 25.9,
+      "text": "Chitti sohniye kabootri vi rakhi hoyi ae"
+    },
+    {
+      "time": 28.9,
+      "text": "Kaali already mitran ne chhakki hoyi ae"
+    },
+    {
+      "time": 31.8,
+      "text": "Thoda dekh ke friend'an kar choose nakhro"
+    },
+    {
+      "time": 34.7,
+      "text": "Ni mainu tere naal di ne jhalli pakhi hoyi ae"
+    },
+    {
+      "time": 37.7,
+      "text": "Saanu patdi ae saadgi na patte surkhi"
+    },
+    {
+      "time": 40.5,
+      "text": "Ni main suttan Mexico kude uthan türki"
+    },
+    {
+      "time": 43.4,
+      "text": "Mera chef sun kehnda ajj ki khaoge ni"
+    },
+    {
+      "time": 46.2,
+      "text": "Dekh baitha main dubai kude todan burki"
+    },
+    {
+      "time": 49.5,
+      "text": "Eh taan lokan nu hi chaleya ni luck laggeya"
+    },
+    {
+      "time": 52.6,
+      "text": "Mera kinni vaari dharti naal nakk laggeya"
+    },
+    {
+      "time": 55.2,
+      "text": "Jadon hikk utte VVS shine kardi"
+    },
+    {
+      "time": 58.5,
+      "text": "Bhai pata lagda ke bhai lakh laggeya"
+    },
+    {
+      "time": 61.4,
+      "text": "Aa je hip te clip biba mare"
+    },
+    {
+      "time": 63.4,
+      "text": "Sehntaan manifest vi kare naale kara mehntaan"
+    },
+    {
+      "time": 66.5,
+      "text": "Tainu pata hoju velly naa pyar goriye"
+    },
+    {
+      "time": 69.8,
+      "text": "Ni tu ankh naal milave laake rakhe ainak'an"
+    },
+    {
+      "time": 72.7,
+      "text": "Assi peeth te ni hikk utte vaar kari da"
+    },
+    {
+      "time": 75.7,
+      "text": "Aappan jealousy ni karde pyar kari da"
+    },
+    {
+      "time": 78.8,
+      "text": "Ho aadi bannuga ya record toduga"
+    },
+    {
+      "time": 81.4,
+      "text": "Banda assi jehde hiisaab naal taiyar kari da"
+    },
+    {
+      "time": 84.6,
+      "text": "Kade gaya ni dhayan taan school'an te kude"
+    },
+    {
+      "time": 87.3,
+      "text": "Langi Jaandi life bapu de asool'an te kude"
+    },
+    {
+      "time": 90.2,
+      "text": "Jithe mildi ni matt behas karda ni yaar"
+    },
+    {
+      "time": 93.3,
+      "text": "Chup bulla utte aa te kahton khulla te kude"
+    },
+    {
+      "time": 96.1,
+      "text": "Mera pehla pehla kandeya ne pair vaddta"
+    },
+    {
+      "time": 98.6,
+      "text": "Mera time aaya kalla kalla kanda kaddta"
+    },
+    {
+      "time": 102.4,
+      "text": "Kalle da hi rohb aa bathera goriye"
+    },
+    {
+      "time": 104.7,
+      "text": "Ni taan hi toleyan ch mitran ne auna chhadta"
+    },
+    {
+      "time": 108.3,
+      "text": "Vekh gutt 41 millimeter kude"
+    },
+    {
+      "time": 110.9,
+      "text": "Dekh jatt thalle Car 2 seater kude"
+    },
+    {
+      "time": 113.6,
+      "text": "Sawa lakh di si whiskey macallan layi"
+    },
+    {
+      "time": 116.5,
+      "text": "Dass minute ch mukati ek litre kude"
+    },
+    {
+      "time": 119.5,
+      "text": "Haaye ni tainu diary'an hi de doon"
+    },
+    {
+      "time": 121,
+      "text": "Beh ke folli varke"
+    },
+    {
+      "time": 123,
+      "text": "Lai javin gyan biba kole khadd ke"
+    },
+    {
+      "time": 125.9,
+      "text": "Kaliyan di knowledge batheri jatt nu"
+    },
+    {
+      "time": 128.6,
+      "text": "Ni halle likhda ni gaane"
+    },
+    {
+      "time": 130,
+      "text": "Main kitaban padh ke"
+    },
+    {
+      "time": 131.5,
+      "text": "Kade socheya ni kinna"
+    },
+    {
+      "time": 133,
+      "text": "Utte chakke patshah"
+    },
+    {
+      "time": 134.7,
+      "text": "Khush Rehne aa ni jithe"
+    },
+    {
+      "time": 136.2,
+      "text": "Saanu rakhe patshah"
+    },
+    {
+      "time": 137.5,
+      "text": "Esse kakre ni kade"
+    },
+    {
+      "time": 139,
+      "text": "Kitte jhooth boleya"
+    },
+    {
+      "time": 140.5,
+      "text": "Kyunki utte baitha"
+    },
+    {
+      "time": 142.2,
+      "text": "Dekhda ae sache patshah"
+    },
+    {
+      "time": 143.6,
+      "text": "Ni aa jo vi aa zameer'an"
+    },
+    {
+      "time": 145.2,
+      "text": "Dekh bal rahiyan ne"
+    },
+    {
+      "time": 146,
+      "text": "Mainu ajj dass kal diyan"
+    },
+    {
+      "time": 147.4,
+      "text": "Kal rahiyan ne"
+    },
+    {
+      "time": 149.5,
+      "text": "Kade kade chevy nu chalavan goriye"
+    },
+    {
+      "time": 151.8,
+      "text": "Ni dekh jatt diyan"
+    },
+    {
+      "time": 152.5,
+      "text": "Panj sense'an chal rahiyan ne"
+    },
+    {
+      "time": 154.7,
+      "text": "Jadon khet dekheya te"
+    },
+    {
+      "time": 156.4,
+      "text": "Aappan bauni sikh li"
+    },
+    {
+      "time": 157.5,
+      "text": "Jadon mili mehbooba"
+    },
+    {
+      "time": 158.9,
+      "text": "Te barauni sikh li"
+    },
+    {
+      "time": 160.6,
+      "text": "Overall taan halaat"
+    },
+    {
+      "time": 162.2,
+      "text": "Aap thik kare ni"
+    },
+    {
+      "time": 163.7,
+      "text": "Ni roti pakki ni mili te"
+    },
+    {
+      "time": 165.1,
+      "text": "Aappan launi sikh li"
+    },
+    {
+      "time": 168.6,
+      "text": "I know you motherfuckers been waiting for a minute"
+    },
+    {
+      "time": 170.8,
+      "text": "You know how I'm saying"
+    },
+    {
+      "time": 172.2,
+      "text": "Here for the boss"
+    },
+    {
+      "time": 174.3,
+      "text": "This ain't your regular album"
+    }
+  ],
+  "admirin you": [
+    {
+      "time": 0,
+      "text": "♪ (Music Intro) ♪"
+    },
+    {
+      "time": 2.6,
+      "text": "Man like ikky!"
+    },
+    {
+      "time": 11.5,
+      "text": "Kade milke baitho"
+    },
+    {
+      "time": 13.8,
+      "text": "(Tho tho tho)"
+    },
+    {
+      "time": 15.6,
+      "text": "Gal kariye pyar di"
+    },
+    {
+      "time": 17.7,
+      "text": "Vaaj kaali kaali raat Mardi"
+    },
+    {
+      "time": 20.1,
+      "text": "Dekho Tare'an di lo"
+    },
+    {
+      "time": 21.8,
+      "text": "Hath ta Fdo"
+    },
+    {
+      "time": 25.3,
+      "text": "Kade ni chhd da yaar ni"
+    },
+    {
+      "time": 27.7,
+      "text": "Tere toh dva jaan vaar ni"
+    },
+    {
+      "time": 30.2,
+      "text": "Tusi hukam kro"
+    },
+    {
+      "time": 31.7,
+      "text": "Kade milke betho"
+    },
+    {
+      "time": 35.3,
+      "text": "Gal kriye pyar di"
+    },
+    {
+      "time": 37.6,
+      "text": "Vaaj kaali kaali raat Mardi"
+    },
+    {
+      "time": 39.9,
+      "text": "Dekho Tare'an di lau"
+    },
+    {
+      "time": 41.4,
+      "text": "(Dekho tareya di)"
+    },
+    {
+      "time": 51.6,
+      "text": "Ni tenu Dekh k jee lagda"
+    },
+    {
+      "time": 54.8,
+      "text": "Dekh deeva jagda"
+    },
+    {
+      "time": 56.7,
+      "text": "Tenu dekh k tan lgda"
+    },
+    {
+      "time": 59.7,
+      "text": "Tu Moraa'n kolo"
+    },
+    {
+      "time": 61,
+      "text": "Sikhdi toraa'n"
+    },
+    {
+      "time": 62.3,
+      "text": "Das Ki chauhni ae?"
+    },
+    {
+      "time": 64.6,
+      "text": "Jaan sakauni ae!"
+    },
+    {
+      "time": 66.5,
+      "text": "Ni Tu jad vaal sakauni ae"
+    },
+    {
+      "time": 69.5,
+      "text": "Fir Sulfe vaangu Charhdia loran"
+    },
+    {
+      "time": 72.2,
+      "text": "Jo"
+    },
+    {
+      "time": 75.4,
+      "text": "Kahegi jatt karju goriye"
+    },
+    {
+      "time": 77.5,
+      "text": "Dovan da changa sarhju goriye"
+    },
+    {
+      "time": 80,
+      "text": "Tusi Even na daro"
+    },
+    {
+      "time": 81.6,
+      "text": "Kade milke baitho"
+    },
+    {
+      "time": 85.6,
+      "text": "Gal kriye pyar di"
+    },
+    {
+      "time": 87.5,
+      "text": "Vaaj kaali kaali raat Mardi"
+    },
+    {
+      "time": 90.3,
+      "text": "Dekho Tare'an di lo"
+    },
+    {
+      "time": 91.8,
+      "text": "Hath ta Fdo"
+    },
+    {
+      "time": 95.2,
+      "text": "Kade ni chhd da yaar ni"
+    },
+    {
+      "time": 97.6,
+      "text": "Tere toh dva jaan vaar ni"
+    },
+    {
+      "time": 99.7,
+      "text": "Tusi hukam kro"
+    },
+    {
+      "time": 101.7,
+      "text": "Kade milke baitho"
+    },
+    {
+      "time": 104.5,
+      "text": "All it took was a single glance"
+    },
+    {
+      "time": 106.7,
+      "text": "Yeah it's you girl I love you bad"
+    },
+    {
+      "time": 109.3,
+      "text": "Ooh baby, got your hands on me"
+    },
+    {
+      "time": 112.2,
+      "text": "Actin' so dirty but you look so clean"
+    },
+    {
+      "time": 115.4,
+      "text": "I just wanna show you, what I'm gon' do"
+    },
+    {
+      "time": 118.2,
+      "text": "When it's just me and you"
+    },
+    {
+      "time": 120.5,
+      "text": "I could be your lifeline"
+    },
+    {
+      "time": 122.2,
+      "text": "You know I wanna make you mine"
+    },
+    {
+      "time": 123.4,
+      "text": "And I'll never let you go"
+    },
+    {
+      "time": 126,
+      "text": "(I'll never let you go na na na na)"
+    },
+    {
+      "time": 128.1,
+      "text": "So baby take a chance just grab my hand"
+    },
+    {
+      "time": 130.1,
+      "text": "Show you a life full of romance"
+    },
+    {
+      "time": 132.6,
+      "text": "If you're ready we can go"
+    },
+    {
+      "time": 134.1,
+      "text": "Kade milke betho"
+    },
+    {
+      "time": 137.9,
+      "text": "Gal kriye pyar di"
+    },
+    {
+      "time": 140.1,
+      "text": "Vaaj kaali kaali raat Mardi"
+    },
+    {
+      "time": 142.4,
+      "text": "Dekho Tare'an di lo"
+    },
+    {
+      "time": 144.5,
+      "text": "Hath ta Fado (baby)"
+    },
+    {
+      "time": 147.8,
+      "text": "Kade ni shd da (yaar ni)"
+    },
+    {
+      "time": 150,
+      "text": "Tere toh dva jaan (vaar ni)"
+    },
+    {
+      "time": 152.5,
+      "text": "Tusi hukam kro"
+    },
+    {
+      "time": 154.2,
+      "text": "Ni taura kad di rehni ae"
+    },
+    {
+      "time": 157.1,
+      "text": "Hasdi rehni ae"
+    },
+    {
+      "time": 158.9,
+      "text": "Ni tu jo sajdi rehni ae"
+    },
+    {
+      "time": 161.9,
+      "text": "Hor kihde lyi? mere kr k!"
+    },
+    {
+      "time": 164.6,
+      "text": "Nazar mila li mai"
+    },
+    {
+      "time": 167.1,
+      "text": "Ainak laa li mai"
+    },
+    {
+      "time": 169.1,
+      "text": "Ni ahh dekh gaani paa li mai"
+    },
+    {
+      "time": 171.9,
+      "text": "Hor kihde lyi? Tere kr k!"
+    },
+    {
+      "time": 174.6,
+      "text": "So"
+    },
+    {
+      "time": 177.9,
+      "text": "Ah le hath fard la yaar da"
+    },
+    {
+      "time": 180.1,
+      "text": "Ni Aujle nu paala maar da"
+    },
+    {
+      "time": 182.7,
+      "text": "Nede toh nede ho"
+    },
+    {
+      "time": 184,
+      "text": "Kade milke betho"
+    },
+    {
+      "time": 187.6,
+      "text": "Gal kriye pyar di"
+    },
+    {
+      "time": 190.2,
+      "text": "Vaaj kaali kaali raat Mardi"
+    },
+    {
+      "time": 192.5,
+      "text": "Dekho Tare'an di lo"
+    },
+    {
+      "time": 194.1,
+      "text": "Hath ta Fado"
+    },
+    {
+      "time": 197.8,
+      "text": "Kade ni chhd da (yaar ni)"
+    },
+    {
+      "time": 200.1,
+      "text": "Tere toh dva jaan (vaar ni)"
+    },
+    {
+      "time": 202.7,
+      "text": "Tusi hukam kro"
+    },
+    {
+      "time": 204.4,
+      "text": "And I'll never let you go"
+    }
+  ],
+  "with you": [
+    {
+      "time": 0,
+      "text": "♪ (Music Intro) ♪"
+    },
+    {
+      "time": 18.7,
+      "text": "ਤੇਰੀਆਂ ਅਦਾਵਾਂ, ਤੇਰੀਆਂ ਅਦਾਵਾਂ"
+    },
+    {
+      "time": 22.3,
+      "text": "ਮੁੰਡਾ ਮਾਰ ਸੁੱਟਿਆ ਤੂੰ, ਕਾਹਦਾ ਦਿਲ ਲੁੱਟਿਆ"
+    },
+    {
+      "time": 26.1,
+      "text": "ਤੂੰ ਮੈਨੂੰ ਛੱਡਿਆ ਨਾ ਕੱਖ ਦਾ"
+    },
+    {
+      "time": 30.1,
+      "text": "ਤੂੰ ਮੈਨੂੰ ਛੱਡਿਆ ਨਾ ਕੱਖ ਦਾ"
+    },
+    {
+      "time": 35.1,
+      "text": "ਪਹਿਲਾ ਸੀ ਤੂੰ ਪਿਆਰ"
+    },
+    {
+      "time": 37.2,
+      "text": "ਪਹਿਲੇ ਪਿਆਰ ਦੀ ਪਹਿਲੀ ਕਹਾਣੀ"
+    },
+    {
+      "time": 39.2,
+      "text": "ਬਦਲਾਂ ਵੀ ਕਿੰਝ ਹੁਣ?"
+    },
+    {
+      "time": 41.3,
+      "text": "ਚਾਹ ਕੇ ਵੀ ਨਾ ਬਦਲੀ ਜਾਣੀ"
+    },
+    {
+      "time": 43.3,
+      "text": "ਮੰਨ ਵਿੱਚ ਮੈਂ ਸੀ ਰਾਜਾ"
+    },
+    {
+      "time": 45.3,
+      "text": "ਤੂੰ ਕਿਉਂ ਨਾ ਮੇਰੀ ਬਣੀ ਐ ਰਾਣੀ?"
+    },
+    {
+      "time": 47.3,
+      "text": "ਖੁਸ਼ੀਆਂ ਦਾ ਮੈਂ ਸੋਚਿਆ"
+    },
+    {
+      "time": 49.5,
+      "text": "ਅੱਖਾਂ ਵਿੱਚ ਕਿਉਂ ਦੇ ਗਈ ਪਾਣੀ?"
+    },
+    {
+      "time": 51.4,
+      "text": "ਤੇਰੀਆਂ ਅਦਾਵਾਂ, ਤੇਰੀਆਂ ਅਦਾਵਾਂ"
+    },
+    {
+      "time": 55,
+      "text": "ਮੁੰਡਾ ਮਾਰ ਸੁੱਟਿਆ ਤੂੰ, ਕਾਹਦਾ ਦਿਲ ਲੁੱਟਿਆ"
+    },
+    {
+      "time": 59,
+      "text": "ਤੂੰ ਮੈਨੂੰ ਛੱਡਿਆ ਨਾ ਕੱਖ ਦਾ"
+    },
+    {
+      "time": 63.1,
+      "text": "ਤੂੰ ਮੈਨੂੰ ਛੱਡਿਆ ਨਾ ਕੱਖ ਦਾ"
+    },
+    {
+      "time": 67.9,
+      "text": "ਤੇਰੀਆਂ ਅਦਾਵਾਂ, ਤੇਰੀਆਂ ਅਦਾਵਾਂ"
+    },
+    {
+      "time": 71.4,
+      "text": "ਮੁੰਡਾ ਮਾਰ ਸੁੱਟਿਆ ਤੂੰ, ਕਾਹਦਾ ਦਿਲ ਲੁੱਟਿਆ"
+    },
+    {
+      "time": 75.3,
+      "text": "ਤੂੰ ਮੈਨੂੰ ਛੱਡਿਆ ਨਾ ਕੱਖ ਦਾ"
+    },
+    {
+      "time": 79.5,
+      "text": "ਤੂੰ ਮੈਨੂੰ ਛੱਡਿਆ ਨਾ ਕੱਖ ਦਾ"
+    },
+    {
+      "time": 84.3,
+      "text": "ਇੱਕ-ਦੂਜੇ ਦੇ ਕੋਲ਼"
+    },
+    {
+      "time": 86.5,
+      "text": "ਕਾਲ਼ੀਆਂ ਰਾਤਾਂ, ਚੰਨ ਤੇ ਤਾਰੇ"
+    },
+    {
+      "time": 88.4,
+      "text": "ਪਹਿਲਾਂ ਸੀ ਜੋ ਵਾਅਦੇ"
+    },
+    {
+      "time": 90.5,
+      "text": "ਹੁਣ ਨੇ ਸਭ ਮੈਨੂੰ ਲਗਦੇ ਲਾਰੇ"
+    },
+    {
+      "time": 92.6,
+      "text": "ਅੱਜ ਹੀ ਗ਼ਮ ਨਾਲ਼ ਪਾ ਲਾ"
+    },
+    {
+      "time": 94.5,
+      "text": "ਵੱਗਦੇ ਨੈਣੋਂ ਹੰਝੂ ਖਾਰੇ"
+    },
+    {
+      "time": 96.6,
+      "text": "ਫ਼ਸ ਗਏ ਇਸ਼ਕ ਦੇ ਗੇੜੇ ਵਿੱਚ"
+    },
+    {
+      "time": 98.8,
+      "text": "ਕਾਹਤੋਂ ਨਾ ਹੁਣ ਲੱਭਣ ਸਹਾਰੇ?"
+    },
+    {
+      "time": 100.8,
+      "text": "ਤੇਰੀਆਂ ਅਦਾਵਾਂ, ਤੇਰੀਆਂ ਅਦਾਵਾਂ"
+    },
+    {
+      "time": 104.4,
+      "text": "ਮੁੰਡਾ ਮਾਰ ਸੁੱਟਿਆ ਤੂੰ, ਕਾਹਦਾ ਦਿਲ ਲੁੱਟਿਆ"
+    },
+    {
+      "time": 108,
+      "text": "ਤੂੰ ਮੈਨੂੰ ਛੱਡਿਆ ਨਾ ਕੱਖ ਦਾ"
+    },
+    {
+      "time": 112.1,
+      "text": "ਤੂੰ ਮੈਨੂੰ ਛੱਡਿਆ ਨਾ ਕੱਖ ਦਾ"
+    },
+    {
+      "time": 117.2,
+      "text": "ਤੇਰੀਆਂ ਅਦਾਵਾਂ, ਤੇਰੀਆਂ ਅਦਾਵਾਂ"
+    },
+    {
+      "time": 120.8,
+      "text": "ਮੁੰਡਾ ਮਾਰ ਸੁੱਟਿਆ ਤੂੰ, ਕਾਹਦਾ ਦਿਲ ਲੁੱਟਿਆ"
+    },
+    {
+      "time": 124.5,
+      "text": "ਤੂੰ ਮੈਨੂੰ ਛੱਡਿਆ ਨਾ ਕੱਖ ਦਾ"
+    },
+    {
+      "time": 128.7,
+      "text": "ਤੂੰ ਮੈਨੂੰ ਛੱਡਿਆ ਨਾ ਕੱਖ ਦਾ"
+    },
+    {
+      "time": 133.4,
+      "text": "ਤੇਰੀਆਂ ਅਦਾਵਾਂ, ਤੇਰੀਆਂ ਅਦਾਵਾਂ"
+    },
+    {
+      "time": 137.1,
+      "text": "ਮੁੰਡਾ ਮਾਰ ਸੁੱਟਿਆ ਤੂੰ, ਕਾਹਦਾ ਦਿਲ ਲੁੱਟਿਆ"
+    },
+    {
+      "time": 141.1,
+      "text": "ਤੂੰ ਮੈਨੂੰ ਛੱਡਿਆ ਨਾ ਕੱਖ ਦਾ"
+    },
+    {
+      "time": 145.3,
+      "text": "ਤੂੰ ਮੈਨੂੰ ਛੱਡਿਆ ਨਾ ਕੱਖ ਦਾ"
+    }
+  ],
+  "lover": [
+    {
+      "time": 0,
+      "text": "♪ (Music Intro) ♪"
+    },
+    {
+      "time": 14,
+      "text": "Intense"
+    },
+    {
+      "time": 16,
+      "text": "ਕੋਲ਼ ਐ ਤੂੰ, yeah, ਸਾਂਭ ਲੈ ਦਿਲ ਮੇਰੇ ਨੂੰ, yeah"
+    },
+    {
+      "time": 19.4,
+      "text": "ਦੱਸਦੇ ਦੂਰੀ ਐ ਕਿਉਂ, yeah, ਮੇਰੀਆਂ ਅੱਖਾਂ ਦੇ ਸਾਮ੍ਹਣੇ ਰਹਿ"
+    },
+    {
+      "time": 23.8,
+      "text": "ਤੇਰੇ ਬਗ਼ੈਰ, yeah, ਲਗਦੀ ਦੁਨੀਆ ਜ਼ਹਿਰ, yeah"
+    },
+    {
+      "time": 27.4,
+      "text": "ਕਿਵੇਂ ਲੈ ਜਾਊ ਕੋਈ ਗ਼ੈਰ, yeah, ਪੈ ਗਏ ਕਈਆਂ ਨਾ' ਵੈਰ, yeah"
+    },
+    {
+      "time": 31.7,
+      "text": "ਹੱਥ ਲਾਵਾਂ, ਮਚ ਜਾਵੇ, ਪੂਰੀ ਐ ਤੂੰ fire"
+    },
+    {
+      "time": 36,
+      "text": "ਨੀ ਤੂੰ ਮੇਰੀ ਹੋ ਜਾਵੇ, ਇਹੀ ਐ desire"
+    },
+    {
+      "time": 40.1,
+      "text": "ਹੱਥ ਲਾਵਾਂ, ਮਚ ਜਾਵੇ, ਪੂਰੀ ਐ ਤੂੰ fire"
+    },
+    {
+      "time": 44.1,
+      "text": "ਨੀ ਤੂੰ ਮੇਰੀ ਹੋ ਜਾਵੇ..."
+    },
+    {
+      "time": 46.9,
+      "text": "Baby, baby, ਤੇਰਾ ਨੀ ਮੈਂ, ਤੇਰਾ ਨੀ ਮੈਂ lover"
+    },
+    {
+      "time": 50.7,
+      "text": "ਅੱਖਾਂ ਦਾ ਡੰਗਿਆ, ਹੋਣਾ ਨਈਂ ਮੈਂ, ਹੋਣਾ ਨਈਂ ਮੈਂ recover"
+    },
+    {
+      "time": 55,
+      "text": "ਤੈਨੂੰ ਜੋ ਤੱਕਿਆ, ਰਿਹਾ ਨਈਂ ਮੈਂ, ਰਿਹਾ ਨਈਂ ਮੈਂ sober"
+    },
+    {
+      "time": 58.8,
+      "text": "ਤੇਰਾ ਮੇਰੇ ਦਿਲ 'ਤੇ ਐ, ਰੂਹ 'ਤੇ ਐ ਅਸਰ"
+    },
+    {
+      "time": 80,
+      "text": "ਤੇਰੇ ਕੋਲ਼ੇ ਹੋਵਾਂ ਜਦੋਂ, ਚੁੱਪ ਵੀ ਚੁੱਪ ਨਾ ਰਹਿੰਦੀ ਐ"
+    },
+    {
+      "time": 83.9,
+      "text": "ਤਾਰੇ ਟੁੱਟਦੇ ਨੇ, ਜਦੋਂ ਜ਼ੁਲਫ਼ ਬੁੱਲ੍ਹਾਂ 'ਤੇ ਖਹਿੰਦੀ ਐ"
+    },
+    {
+      "time": 88.1,
+      "text": "ਤੁਰਦੀ ਆ ਕਿੱਥੇ ਕੁੜੀ, ਪਾਣੀ ਵਾਂਗੂ ਵਹਿੰਦੀ ਐ"
+    },
+    {
+      "time": 92.1,
+      "text": "ਬਾਂਹਾਂ 'ਚ ਨਾ ਹੋਵੇ ਤੂੰ ਤਾਂ ਜਾਨ 'ਚ ਜਾਨ ਨਾ ਪੈਂਦੀ ਐ"
+    },
+    {
+      "time": 96,
+      "text": "ਤੂੰ ਨੀ ਜਿਵੇਂ ਕੋਈ ਨਸ਼ਾ, ਪੀਨਾ ਆਂ ਮੈਂ day-night"
+    },
+    {
+      "time": 100,
+      "text": "ਥੋੜ੍ਹਾ ਜਿਹਾ trippy ਆਂ, ਪਰ ਤੂੰ ਐ ਤਾਂ it's alright"
+    },
+    {
+      "time": 103,
+      "text": "Baby, baby, ਤੇਰਾ ਨੀ ਮੈਂ, ਤੇਰਾ ਨੀ ਮੈਂ lover"
+    },
+    {
+      "time": 106.9,
+      "text": "ਅੱਖਾਂ ਦਾ ਡੰਗਿਆ, ਹੋਣਾ ਨਈਂ ਮੈਂ, ਹੋਣਾ ਨਈਂ ਮੈਂ recover"
+    },
+    {
+      "time": 111,
+      "text": "ਤੈਨੂੰ ਜੋ ਤੱਕਿਆ, ਰਿਹਾ ਨਈਂ ਮੈਂ, ਰਿਹਾ ਨਈਂ ਮੈਂ sober"
+    },
+    {
+      "time": 114.8,
+      "text": "ਤੇਰਾ ਮੇਰੇ ਦਿਲ 'ਤੇ ਐ, ਰੂਹ 'ਤੇ ਐ ਅਸਰ, baby, baby"
+    },
+    {
+      "time": 120.1,
+      "text": "ਚੱਲੀਏ ਕੁੜੀਏ ਦੂਰ ਕਿਤੇ ਨੀ, two-seater ਵਿੱਚ ਤੂੰ ਤੇ ਮੈਂ"
+    },
+    {
+      "time": 124,
+      "text": "ਪੈਸਾ ਪਾਣੀ ਵਾਂਗ ਲਾ ਦੂੰ, ਕੀ ਸ਼ੈ ਚਾਹੀਦੀ? ਨਾਮ ਤੇ ਲੈ"
+    },
+    {
+      "time": 128,
+      "text": "ਦੁਨੀਆ ਮੈਂ ਕਰ ਦੂੰ ਤੇਰੀ, ਬਸ ਤੂੰ ਮੇਰੀ ਹੋਕੇ ਰਹਿ"
+    },
+    {
+      "time": 132.1,
+      "text": "ਸਾਰੀ ਰਾਤ ਨਾ ਸੌਵਾਂ ਸੱਚੀ, ਕੁੜੀਏ, ਮੇਰੇ ਕੋਲ਼ ਤਾਂ ਬਹਿ"
+    },
+    {
+      "time": 136,
+      "text": "ਰੱਖਦੀ ਐ Raj ਦੇ ਤੂੰ ਮੋਢੇ ਉੱਤੇ ਸਿਰ ਨੀ"
+    },
+    {
+      "time": 140.1,
+      "text": "ਬੁੱਲ੍ਹਾਂ ਤੋਂ ਨਾ ਜਾਵੇ smile ਕਿੰਨੀ-ਕਿੰਨੀ ਚਿਰ ਨੀ"
+    },
+    {
+      "time": 144,
+      "text": "ਰੱਖਦੀ ਐ Raj ਦੇ ਤੂੰ ਮੋਢੇ ਉੱਤੇ ਸਿਰ ਨੀ"
+    },
+    {
+      "time": 147.8,
+      "text": "ਬੁੱਲ੍ਹਾਂ ਤੋਂ ਨਾ ਜਾਵੇ smile ਕਿੰਨੀ-ਕਿੰਨੀ ਚਿਰ ਨੀ"
+    },
+    {
+      "time": 151.9,
+      "text": "ਤੇਰਾ ਨੀ ਮੈਂ, ਤੇਰਾ ਨੀ ਮੈਂ lover"
+    },
+    {
+      "time": 154.8,
+      "text": "ਅੱਖਾਂ ਦਾ ਡੰਗਿਆ, ਹੋਣਾ ਨਈਂ ਮੈਂ, ਹੋਣਾ ਨਈਂ ਮੈਂ recover"
+    },
+    {
+      "time": 158.9,
+      "text": "ਤੈਨੂੰ ਜੋ ਤੱਕਿਆ, ਰਿਹਾ ਨਈਂ ਮੈਂ, ਰਿਹਾ ਨਈਂ ਮੈਂ sober"
+    },
+    {
+      "time": 162.9,
+      "text": "ਤੇਰਾ ਮੇਰੇ ਦਿਲ 'ਤੇ ਐ, ਰੂਹ 'ਤੇ ਐ ਅਸਰ"
+    },
+    {
+      "time": 166.9,
+      "text": "Baby, baby, ਤੇਰਾ ਨੀ ਮੈਂ, ਤੇਰਾ ਨੀ ਮੈਂ lover"
+    },
+    {
+      "time": 170.8,
+      "text": "Baby, baby, ਤੇਰਾ ਨੀ ਮੈਂ, ਤੇਰਾ ਨੀ ਮੈਂ lover"
+    },
+    {
+      "time": 174.9,
+      "text": "Baby, baby, ਤੇਰਾ ਨੀ ਮੈਂ, ਤੇਰਾ ਨੀ ਮੈਂ lover"
+    },
+    {
+      "time": 178.9,
+      "text": "Baby, baby, ਤੇਰਾ ਨੀ ਮੈਂ, ਤੇਰਾ ਨੀ ਮੈਂ lover"
+    }
+  ],
+  "save your tears": [
+    {
+      "time": 2,
+      "text": "Ooh"
+    },
+    {
+      "time": 6.5,
+      "text": "Na-na, yeah"
+    },
+    {
+      "time": 8.3,
+      "text": "I saw you dancing in a crowded room (uh)"
+    },
+    {
+      "time": 12.9,
+      "text": "You look so happy when I'm not with you"
+    },
+    {
+      "time": 16.8,
+      "text": "But then you saw me, caught you by surprise"
+    },
+    {
+      "time": 21.4,
+      "text": "A single teardrop falling from your eye"
+    },
+    {
+      "time": 24.9,
+      "text": "I don't know why I run away"
+    },
+    {
+      "time": 33.3,
+      "text": "I make you cry when I run away"
+    },
+    {
+      "time": 41.4,
+      "text": "You could've asked me why I broke your heart"
+    },
+    {
+      "time": 45.6,
+      "text": "You could've told me that you fell apart"
+    },
+    {
+      "time": 49.6,
+      "text": "But you walked past me like I wasn't there"
+    },
+    {
+      "time": 53.7,
+      "text": "And just pretended like you didn't care"
+    },
+    {
+      "time": 58.3,
+      "text": "I don't know why I run away"
+    },
+    {
+      "time": 66.9,
+      "text": "I make you cry when I run away"
+    },
+    {
+      "time": 74.8,
+      "text": "Take me back 'cause I wanna stay"
+    },
+    {
+      "time": 78.7,
+      "text": "Save your tears for another"
+    },
+    {
+      "time": 81.8,
+      "text": "Save your tears for another day"
+    },
+    {
+      "time": 90.1,
+      "text": "Save your tears for another day (so)"
+    },
+    {
+      "time": 97.7,
+      "text": "I made you think that I would always stay"
+    },
+    {
+      "time": 102.4,
+      "text": "I said some things that I should never say"
+    },
+    {
+      "time": 106.5,
+      "text": "Yeah, I broke your heart like someone did to mine"
+    },
+    {
+      "time": 111.1,
+      "text": "And now you won't love me for a second time"
+    },
+    {
+      "time": 115.4,
+      "text": "I don't know why I run away, oh, girl"
+    },
+    {
+      "time": 123,
+      "text": "Said, I make you cry when I run away"
+    },
+    {
+      "time": 131.4,
+      "text": "Girl, take me back 'cause I wanna stay"
+    },
+    {
+      "time": 135.4,
+      "text": "Save your tears for another"
+    },
+    {
+      "time": 138.9,
+      "text": "I realize that I'm much too late"
+    },
+    {
+      "time": 143.6,
+      "text": "And you deserve someone better"
+    },
+    {
+      "time": 146.6,
+      "text": "Save your tears for another day (oh yeah)"
+    },
+    {
+      "time": 153.6,
+      "text": "Save your tears for another day (yeah)"
+    },
+    {
+      "time": 160.9,
+      "text": "I don't know why I run away"
+    },
+    {
+      "time": 173.1,
+      "text": "I'll make you cry when I run away"
+    },
+    {
+      "time": 179.2,
+      "text": "Save your tears for another day"
+    },
+    {
+      "time": 183.8,
+      "text": "Ooh, girl, I said (ah)"
+    },
+    {
+      "time": 186.5,
+      "text": "Save your tears for another day (ah)"
+    },
+    {
+      "time": 193.1,
+      "text": "Save your tears for another day (ah)"
+    },
+    {
+      "time": 203,
+      "text": "Save your tears for another day (ah)"
+    }
+  ],
+  "as it was": [
+    {
+      "time": 0.2,
+      "text": "Come on, Harry, we wanna say \"good night\" to you!"
+    },
+    {
+      "time": 14.3,
+      "text": "Holding me back"
+    },
+    {
+      "time": 16.3,
+      "text": "Gravity's holding me back"
+    },
+    {
+      "time": 18.7,
+      "text": "I want you to hold out the palm of your hand"
+    },
+    {
+      "time": 21.8,
+      "text": "Why don't we leave it at that?"
+    },
+    {
+      "time": 25.1,
+      "text": "Nothing to say"
+    },
+    {
+      "time": 27.1,
+      "text": "When everything gets in the way"
+    },
+    {
+      "time": 29.8,
+      "text": "Seems you cannot be replaced"
+    },
+    {
+      "time": 32.9,
+      "text": "And I'm the one who will stay"
+    },
+    {
+      "time": 34.9,
+      "text": "Oh-oh-oh"
+    },
+    {
+      "time": 37.7,
+      "text": "In this world"
+    },
+    {
+      "time": 40.4,
+      "text": "It's just us"
+    },
+    {
+      "time": 44.2,
+      "text": "You know it's not the same as it was"
+    },
+    {
+      "time": 48.9,
+      "text": "In this world"
+    },
+    {
+      "time": 51.6,
+      "text": "It's just us"
+    },
+    {
+      "time": 55.2,
+      "text": "You know it's not the same as it was"
+    },
+    {
+      "time": 60.2,
+      "text": "As it was"
+    },
+    {
+      "time": 63,
+      "text": "As it was"
+    },
+    {
+      "time": 66.3,
+      "text": "You know it's not the same"
+    },
+    {
+      "time": 69.4,
+      "text": "Answer the phone"
+    },
+    {
+      "time": 71.6,
+      "text": "Harry, you're no good alone"
+    },
+    {
+      "time": 74.1,
+      "text": "Why are you sitting at home on the floor?"
+    },
+    {
+      "time": 77,
+      "text": "What kind of pills are you on?"
+    },
+    {
+      "time": 80.3,
+      "text": "Ringing the bell"
+    },
+    {
+      "time": 82.4,
+      "text": "And nobody's coming to help"
+    },
+    {
+      "time": 85.2,
+      "text": "Your daddy lives by himself"
+    },
+    {
+      "time": 87.8,
+      "text": "He just wants to know that you're well"
+    },
+    {
+      "time": 90.3,
+      "text": "Oh-oh-oh"
+    },
+    {
+      "time": 93.1,
+      "text": "In this world"
+    },
+    {
+      "time": 95.8,
+      "text": "It's just us"
+    },
+    {
+      "time": 99.2,
+      "text": "You know it's not the same as it was"
+    },
+    {
+      "time": 104.1,
+      "text": "In this world"
+    },
+    {
+      "time": 106.7,
+      "text": "It's just us"
+    },
+    {
+      "time": 110.3,
+      "text": "You know it's not the same as it was"
+    },
+    {
+      "time": 115.5,
+      "text": "As it was"
+    },
+    {
+      "time": 118.3,
+      "text": "As it was"
+    },
+    {
+      "time": 121.3,
+      "text": "You know it's not the same"
+    },
+    {
+      "time": 124.5,
+      "text": "Go home, get ahead, light-speed internet"
+    },
+    {
+      "time": 127.3,
+      "text": "I don't wanna talk about the way that it was"
+    },
+    {
+      "time": 130.1,
+      "text": "Leave America, two kids follow her"
+    },
+    {
+      "time": 133,
+      "text": "I don't wanna talk about who's doing it first"
+    },
+    {
+      "time": 138,
+      "text": "Hey!"
+    },
+    {
+      "time": 143.1,
+      "text": "As it was"
+    },
+    {
+      "time": 146.3,
+      "text": "You know it's not the same as it was"
+    },
+    {
+      "time": 151.4,
+      "text": "As it was"
+    },
+    {
+      "time": 154.1,
+      "text": "As it was"
+    }
   ]
+};
+
+const lyricsCache = new Map();
+
+// Key -> expected primary artist token to avoid false positive matches (e.g. Diljit Lover vs Taylor Swift Lover)
+const KEY_ARTIST_HINT = {
+  'lover': 'diljit',
+  'softly': 'karan',
+  'excuses': 'dhillon',
+  'with you': 'dhillon'
 };
 
 // Parses raw LRC text into [{ time: seconds, text: string }]
@@ -3570,7 +5380,7 @@ export function parseLrcLyrics(lrcText) {
       if (text) {
         result.push({
           time: Math.round((minutes * 60 + seconds) * 10) / 10,
-          text: text
+          text
         });
       }
     }
@@ -3589,6 +5399,7 @@ export function cleanSearchName(str) {
   return str
     .replace(/\(from[^)]+\)/gi, '')
     .replace(/\(feat[^)]+\)/gi, '')
+    .replace(/\(ft\.[^)]+\)/gi, '')
     .replace(/\(official[^)]+\)/gi, '')
     .replace(/feat\..*/gi, '')
     .replace(/ft\..*/gi, '')
@@ -3605,15 +5416,36 @@ function normalizeKey(str) {
   return str.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
-// Match against built-in accurate lyrics database
-export function getBuiltinLyrics(trackTitle) {
+// Match against built-in accurate studio lyrics database
+export function getBuiltinLyrics(trackTitle, artistName = '') {
   if (!trackTitle) return null;
   const clean = normalizeKey(cleanSearchName(trackTitle));
+  if (!clean) return null;
+  const artistLower = (artistName || '').toLowerCase();
 
+  // Prefer exact canonical match first
   for (const [key, lines] of Object.entries(BUILTIN_ACCURATE_LYRICS)) {
     const normKey = normalizeKey(key);
-    if (clean.includes(normKey) || normKey.includes(clean)) {
+    if (clean === normKey) {
+      const hint = KEY_ARTIST_HINT[key];
+      if (hint && artistLower && !artistLower.includes(hint)) {
+        continue;
+      }
       return lines;
+    }
+  }
+
+  // Fallback to substring containment only for distinctive titles (>= 5 chars)
+  if (clean.length >= 5) {
+    for (const [key, lines] of Object.entries(BUILTIN_ACCURATE_LYRICS)) {
+      const normKey = normalizeKey(key);
+      if (normKey.length >= 5 && (clean.includes(normKey) || normKey.includes(clean))) {
+        const hint = KEY_ARTIST_HINT[key];
+        if (hint && artistLower && !artistLower.includes(hint)) {
+          continue;
+        }
+        return lines;
+      }
     }
   }
 
@@ -3621,55 +5453,76 @@ export function getBuiltinLyrics(trackTitle) {
 }
 
 // Fetch synchronized lyrics:
-// 1) Instant match in Built-in 100% Studio LRC DB
-// 2) Live search query on LRCLIB (open-source synchronized lyrics API)
+// 1) In-memory cache & instant Built-in 100% Studio LRC DB
+// 2) Live search query on LRCLIB sorted by duration & artist affinity
 // 3) Exact track/artist query on LRCLIB
-// 4) Clean fallback
+// 4) Clean dignified fallback
 export async function fetchSynchronizedLyrics(trackTitle, artistName, durationSec = 210) {
+  const cacheKey = `${normalizeKey(trackTitle)}::${normalizeKey((artistName || '').split(/[,&]/)[0])}`;
+  if (lyricsCache.has(cacheKey)) {
+    return lyricsCache.get(cacheKey);
+  }
+
   // 1. Check instant accurate built-in studio database
-  const builtin = getBuiltinLyrics(trackTitle);
+  const builtin = getBuiltinLyrics(trackTitle, artistName);
   if (builtin && builtin.length > 0) {
+    lyricsCache.set(cacheKey, builtin);
     return builtin;
   }
 
   const cleanTitle = cleanSearchName(trackTitle);
-  const cleanArtist = cleanSearchName(artistName).split(' ')[0] || '';
+  const firstArtist = (artistName || '').split(/[,&]/)[0].trim();
+  const cleanArtist = cleanSearchName(firstArtist);
+  const targetDur = durationSec && durationSec > 0 ? durationSec : 210;
 
   // 2. Fetch live from LRCLIB API Search
   try {
     const searchQuery = encodeURIComponent(`${cleanTitle} ${cleanArtist}`.trim());
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4500);
+    const timeout = setTimeout(() => controller.abort(), 5000);
 
     const searchRes = await fetch(`https://lrclib.net/api/search?q=${searchQuery}`, {
-      signal: controller.signal,
-      headers: { 'User-Agent': 'FlipkartMusic/2.0' }
+      signal: controller.signal
     });
     clearTimeout(timeout);
 
     if (searchRes.ok) {
       const data = await searchRes.json();
       if (Array.isArray(data) && data.length > 0) {
-        const bestSynced = data.find(item => item.syncedLyrics && item.syncedLyrics.length > 40);
-        if (bestSynced) {
-          const parsed = parseLrcLyrics(bestSynced.syncedLyrics);
-          if (parsed.length > 0) return parsed;
+        const artistToken = cleanArtist.split(' ')[0]?.toLowerCase() || '';
+        const syncedMatches = data.filter(item => item.syncedLyrics && item.syncedLyrics.length > 40);
+
+        if (syncedMatches.length > 0) {
+          syncedMatches.sort((a, b) => {
+            const aArtMatch = artistToken && (a.artistName || '').toLowerCase().includes(artistToken) ? 0 : 1;
+            const bArtMatch = artistToken && (b.artistName || '').toLowerCase().includes(artistToken) ? 0 : 1;
+            if (aArtMatch !== bArtMatch) return aArtMatch - bArtMatch;
+            return Math.abs((a.duration || targetDur) - targetDur) - Math.abs((b.duration || targetDur) - targetDur);
+          });
+
+          const parsed = parseLrcLyrics(syncedMatches[0].syncedLyrics);
+          if (parsed.length > 0) {
+            lyricsCache.set(cacheKey, parsed);
+            return parsed;
+          }
         }
 
         const bestPlain = data.find(item => item.plainLyrics && item.plainLyrics.length > 40);
         if (bestPlain) {
           const plainLines = bestPlain.plainLyrics.split('\n').map(l => l.trim()).filter(Boolean);
           if (plainLines.length > 0) {
-            const step = Math.max(3, Math.floor((durationSec || 200) / plainLines.length));
-            return plainLines.map((text, idx) => ({
+            const step = Math.max(3, Math.floor(targetDur / plainLines.length));
+            const plainResult = plainLines.map((text, idx) => ({
               time: idx * step,
               text
             }));
+            lyricsCache.set(cacheKey, plainResult);
+            return plainResult;
           }
         }
       }
     }
-  } catch (err) {
+  } catch {
     // API timeout or network offline
   }
 
@@ -3680,8 +5533,7 @@ export async function fetchSynchronizedLyrics(trackTitle, artistName, durationSe
     const timeout = setTimeout(() => controller.abort(), 3500);
 
     const res = await fetch(getUrl, {
-      signal: controller.signal,
-      headers: { 'User-Agent': 'FlipkartMusic/2.0' }
+      signal: controller.signal
     });
     clearTimeout(timeout);
 
@@ -3689,10 +5541,13 @@ export async function fetchSynchronizedLyrics(trackTitle, artistName, durationSe
       const item = await res.json();
       if (item.syncedLyrics) {
         const parsed = parseLrcLyrics(item.syncedLyrics);
-        if (parsed.length > 0) return parsed;
+        if (parsed.length > 0) {
+          lyricsCache.set(cacheKey, parsed);
+          return parsed;
+        }
       }
     }
-  } catch (err) {
+  } catch {
     // Fallback
   }
 
@@ -3701,7 +5556,7 @@ export async function fetchSynchronizedLyrics(trackTitle, artistName, durationSe
     { time: 0, text: `♪ ${trackTitle} ♪` },
     { time: 4, text: `Vocals & Performance by ${artistName || 'Artist'}` },
     { time: 10, text: '♪ (Enjoy the melody in 320kbps Ultra HD) ♪' },
-    { time: Math.floor((durationSec || 200) * 0.4), text: '♪ (Instrumental Beats & Rhythm) ♪' },
-    { time: Math.floor((durationSec || 200) * 0.8), text: `♪ ${trackTitle} - Flipkart Music VIP ♪` }
+    { time: Math.floor(targetDur * 0.4), text: '♪ (Instrumental Beats & Rhythm) ♪' },
+    { time: Math.floor(targetDur * 0.8), text: `♪ ${trackTitle} - Flipkart Music VIP ♪` }
   ];
 }

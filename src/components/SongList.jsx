@@ -1,10 +1,37 @@
-import React, { useState } from 'react';
-import { Play, Pause, Heart, MoreVertical, Plus, ListPlus, Share2 } from 'lucide-react';
+import React, { useState, useEffect, useRef } from 'react';
+import { Play, Pause, Heart, MoreVertical, Plus, ListPlus, Share2, Radio, FolderPlus } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 
-export default function SongList({ songs, title = "Songs" }) {
-  const { currentTrack, isPlaying, playTrack, togglePlay, likedTrackIds, toggleLike, addToQueue, playNextInQueue } = usePlayer();
+const FALLBACK_ART = 'https://c.saavncdn.com/423/Arijit-Singh-All-Time-Best-Hindi-Hit-Love-Songs-Collection-Hindi-2026-20261008160834-500x500.jpg';
+
+export default function SongList({ songs, title = "Songs", keepQueue = false, queueLabel = null }) {
+  const {
+    currentTrack,
+    isPlaying,
+    playTrack,
+    startRadio,
+    togglePlay,
+    likedTrackIds,
+    toggleLike,
+    addToQueue,
+    playNextInQueue,
+    userPlaylists,
+    addTrackToPlaylist,
+    showToast
+  } = usePlayer();
+
   const [activeMenuId, setActiveMenuId] = useState(null);
+  const tableRef = useRef(null);
+
+  useEffect(() => {
+    const closeMenu = (e) => {
+      if (tableRef.current && !tableRef.current.contains(e.target)) {
+        setActiveMenuId(null);
+      }
+    };
+    document.addEventListener('mousedown', closeMenu);
+    return () => document.removeEventListener('mousedown', closeMenu);
+  }, []);
 
   if (!songs || songs.length === 0) return null;
 
@@ -13,8 +40,34 @@ export default function SongList({ songs, title = "Songs" }) {
     setActiveMenuId(activeMenuId === id ? null : id);
   };
 
+  const handlePlayRow = (song) => {
+    if (currentTrack?.id === song.id) {
+      togglePlay();
+    } else if (keepQueue) {
+      playTrack(song, songs, { keepQueue: true, sourceName: queueLabel || title });
+    } else {
+      // Individual song click launches a genuine Related Song Radio queue
+      playTrack(song);
+    }
+  };
+
+  const handleShare = async (song) => {
+    const shareText = `Listening to "${song.title}" by ${song.artist} on Flipkart Music`;
+    try {
+      if (navigator.share) {
+        await navigator.share({ title: song.title, text: shareText, url: window.location.href });
+      } else if (navigator.clipboard) {
+        await navigator.clipboard.writeText(`${shareText} - ${window.location.href}`);
+        showToast(`Copied "${song.title}" share link`);
+      }
+    } catch {
+      // User dismissed native share dialog
+    }
+    setActiveMenuId(null);
+  };
+
   return (
-    <div className="song-list-container">
+    <div className="song-list-container" ref={tableRef}>
       {title && <h3 className="section-heading">{title}</h3>}
 
       <div className="song-table">
@@ -25,15 +78,9 @@ export default function SongList({ songs, title = "Songs" }) {
 
           return (
             <div
-              key={song.id || index}
+              key={`${song.id || index}-${index}`}
               className={`song-row ${isCurrent ? 'playing-row' : ''}`}
-              onClick={() => {
-                if (isCurrent) {
-                  togglePlay();
-                } else {
-                  playTrack(song, songs);
-                }
-              }}
+              onClick={() => handlePlayRow(song)}
             >
               {/* Left Column: Index or Equalizer or Play Button */}
               <div className="col-index">
@@ -50,11 +97,7 @@ export default function SongList({ songs, title = "Songs" }) {
                   className="row-play-btn"
                   onClick={(e) => {
                     e.stopPropagation();
-                    if (isCurrent) {
-                      togglePlay();
-                    } else {
-                      playTrack(song, songs);
-                    }
+                    handlePlayRow(song);
                   }}
                 >
                   {isCurrentAndPlaying ? (
@@ -67,7 +110,12 @@ export default function SongList({ songs, title = "Songs" }) {
 
               {/* Artwork & Song Title */}
               <div className="col-title">
-                <img src={song.artwork} alt={song.title} className="song-thumb" />
+                <img
+                  src={song.artwork || FALLBACK_ART}
+                  onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                  alt={song.title}
+                  className="song-thumb"
+                />
                 <div className="song-meta">
                   <div className="title-wrap">
                     <span className="song-name">{song.title}</span>
@@ -93,7 +141,7 @@ export default function SongList({ songs, title = "Songs" }) {
                   className={`like-icon-btn ${isLiked ? 'liked' : ''}`}
                   onClick={(e) => {
                     e.stopPropagation();
-                    toggleLike(song.id);
+                    toggleLike(song);
                   }}
                   title={isLiked ? 'Liked' : 'Like'}
                 >
@@ -140,7 +188,30 @@ export default function SongList({ songs, title = "Songs" }) {
                     </button>
                     <button
                       className="menu-item"
-                      onClick={() => setActiveMenuId(null)}
+                      onClick={() => {
+                        startRadio(song);
+                        setActiveMenuId(null);
+                      }}
+                    >
+                      <Radio size={16} />
+                      <span>Start song radio</span>
+                    </button>
+                    {userPlaylists && userPlaylists.length > 0 && userPlaylists.map(pl => (
+                      <button
+                        key={pl.id}
+                        className="menu-item"
+                        onClick={() => {
+                          addTrackToPlaylist(pl.id, song);
+                          setActiveMenuId(null);
+                        }}
+                      >
+                        <FolderPlus size={16} />
+                        <span>Add to {pl.name}</span>
+                      </button>
+                    ))}
+                    <button
+                      className="menu-item"
+                      onClick={() => handleShare(song)}
                     >
                       <Share2 size={16} />
                       <span>Share song</span>

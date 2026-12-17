@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useMemo } from 'react';
 import {
   Play,
   Pause,
@@ -7,20 +7,15 @@ import {
   Radio,
   TrendingUp,
   RotateCcw,
-  Clock,
-  Music,
   ChevronLeft,
   ChevronRight,
   Heart,
-  Headphones,
-  Compass,
-  Shuffle,
-  Volume2
+  Headphones
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
+import { REAL_ARTIST_PORTRAITS } from '../services/musicApi';
 import {
   LOCAL_CATALOG,
-  QUICK_PICKS,
   TRENDING_HITS,
   BOLLYWOOD_SPECIAL,
   TOP_CHARTS_INDIA,
@@ -28,25 +23,26 @@ import {
   CURATED_PLAYLISTS
 } from '../services/localCatalog';
 
-export default function HomeFeed() {
+const FALLBACK_ART = 'https://c.saavncdn.com/423/Arijit-Singh-All-Time-Best-Hindi-Hit-Love-Songs-Collection-Hindi-2026-20261008160834-500x500.jpg';
+
+export default function HomeFeed({ onOpenPlaylist }) {
   const {
     currentTrack,
     isPlaying,
     playTrack,
     togglePlay,
     handleSearch,
-    relatedData,
     startRadio,
     history,
     likedTrackIds,
-    toggleLike
+    toggleLike,
+    queueSource
   } = usePlayer();
 
   const [activeMood, setActiveMood] = useState('All');
   const [featuredIndex, setFeaturedIndex] = useState(0);
   const carouselRef = useRef(null);
 
-  // Time-based greeting
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return 'Good morning';
@@ -55,93 +51,113 @@ export default function HomeFeed() {
   };
 
   const moodChips = [
-    { label: '✨ All Tracks', mood: 'All', query: '' },
-    { label: '🔥 Trending Hits', mood: 'Trending', query: 'Trending' },
-    { label: '💖 Bollywood Romance', mood: 'Romance', query: 'Kesariya' },
-    { label: '⚡ Punjabi Pop', mood: 'Punjabi', query: 'Punjabi' },
-    { label: '🌙 Late Night Chill', mood: 'Chill', query: 'Chill' },
-    { label: '🏋️ Workout Hype', mood: 'Workout', query: 'Workout' },
-    { label: '🎧 Focus & Lo-Fi', mood: 'Lo-Fi', query: 'Lo-Fi' }
+    { label: '✨ All Tracks', mood: 'All' },
+    { label: '🔥 Trending Hits', mood: 'Trending' },
+    { label: '💖 Bollywood Romance', mood: 'Romance' },
+    { label: '⚡ Punjabi Pop', mood: 'Punjabi' },
+    { label: '🌙 Chill & Soul', mood: 'Chill' },
+    { label: '🎧 Global Synth & Pop', mood: 'Global' }
   ];
+
+  // Mood-filtered Quick Picks directly inside HomeFeed without jarring page jumps
+  const quickPicksTracks = useMemo(() => {
+    if (activeMood === 'Trending') return TRENDING_HITS;
+    if (activeMood === 'Romance') return BOLLYWOOD_SPECIAL;
+    if (activeMood === 'Punjabi') {
+      return LOCAL_CATALOG.filter(t => t.language === 'punjabi').slice(0, 6);
+    }
+    if (activeMood === 'Chill') {
+      return [
+        LOCAL_CATALOG[14],
+        LOCAL_CATALOG[5],
+        LOCAL_CATALOG[17],
+        LOCAL_CATALOG[18],
+        LOCAL_CATALOG[19],
+        LOCAL_CATALOG[7]
+      ].filter(Boolean);
+    }
+    if (activeMood === 'Global') {
+      return LOCAL_CATALOG.filter(t => t.language === 'english').slice(0, 6);
+    }
+    return [
+      LOCAL_CATALOG[0],
+      LOCAL_CATALOG[1],
+      LOCAL_CATALOG[2],
+      LOCAL_CATALOG[20],
+      LOCAL_CATALOG[13],
+      LOCAL_CATALOG[6]
+    ];
+  }, [activeMood]);
 
   const featuredSpotlights = [
     {
       track: LOCAL_CATALOG[0],
       tagline: 'TRENDING #1 ON INDIAN CHARTS',
-      subtitle: 'Stream Kesariya & Bollywood Melodies in 320kbps Studio Quality with Synced Lyrics',
+      subtitle: 'Stream Kesariya & matching Bollywood melodies in 320kbps Studio Quality with Synced Lyrics',
       badge: 'TOP 50 INDIA'
-    },
-    {
-      track: LOCAL_CATALOG[1],
-      tagline: 'RECORD-BREAKING GLOBAL HIT',
-      subtitle: 'Anirudh Ravichander & Arijit Singh join forces in Chaleya',
-      badge: 'BLOCKBUSTER'
     },
     {
       track: LOCAL_CATALOG[2],
       tagline: 'VIRAL PUNJABI DANCE ANTHEM',
       subtitle: 'Karan Aujla sets the dance floor on fire with Tauba Tauba',
       badge: 'HOTTEST DANCE'
+    },
+    {
+      track: LOCAL_CATALOG[1],
+      tagline: 'RECORD-BREAKING GLOBAL HIT',
+      subtitle: 'Anirudh Ravichander & Arijit Singh join forces in Chaleya',
+      badge: 'BLOCKBUSTER'
     }
   ];
 
   const activeSpotlight = featuredSpotlights[featuredIndex];
 
-  const quickPicksTop6 = [
-    LOCAL_CATALOG[0],
-    LOCAL_CATALOG[1],
-    LOCAL_CATALOG[2],
-    LOCAL_CATALOG[3],
-    LOCAL_CATALOG[5],
-    LOCAL_CATALOG[6]
-  ];
-
   const featuredArtists = [
     {
       name: 'Arijit Singh',
-      avatar: 'https://cdn-images.dzcdn.net/images/artist/ac5350cff290edd5b69fa584b8b1bd4f/500x500-000000-80-0-0.jpg',
+      avatar: REAL_ARTIST_PORTRAITS['arijit singh'],
       subscribers: '38M Listeners',
       topSong: LOCAL_CATALOG[0]
     },
     {
       name: 'Diljit Dosanjh',
-      avatar: 'https://cdn-images.dzcdn.net/images/artist/79b85e695e0ca6529e56bf3b628e92bd/500x500-000000-80-0-0.jpg',
+      avatar: REAL_ARTIST_PORTRAITS['diljit dosanjh'],
       subscribers: '28M Listeners',
-      topSong: LOCAL_CATALOG[15] || LOCAL_CATALOG[2]
+      topSong: LOCAL_CATALOG[24] || LOCAL_CATALOG[15]
     },
     {
       name: 'Karan Aujla',
-      avatar: 'https://cdn-images.dzcdn.net/images/artist/a91a1d5ea91e85e4f0966569b50e8d6a/500x500-000000-80-0-0.jpg',
+      avatar: REAL_ARTIST_PORTRAITS['karan aujla'],
       subscribers: '24M Listeners',
       topSong: LOCAL_CATALOG[2]
     },
     {
       name: 'The Weeknd',
-      avatar: 'https://cdn-images.dzcdn.net/images/artist/581693b4724a7fcfa754455101e13a44/500x500-000000-80-0-0.jpg',
+      avatar: REAL_ARTIST_PORTRAITS['the weeknd'],
       subscribers: '105M Listeners',
       topSong: LOCAL_CATALOG[6]
     },
     {
       name: 'AP Dhillon',
-      avatar: 'https://cdn-images.dzcdn.net/images/artist/52594ac9fa763dc163ed13d21cb130ec/500x500-000000-80-0-0.jpg',
+      avatar: REAL_ARTIST_PORTRAITS['ap dhillon'],
       subscribers: '19M Listeners',
-      topSong: LOCAL_CATALOG[3]
+      topSong: LOCAL_CATALOG[23] || LOCAL_CATALOG[3]
     },
     {
       name: 'Shreya Ghoshal',
-      avatar: 'https://cdn-images.dzcdn.net/images/artist/3bb832d37d10ff2affcfa9afdc7c68a0/500x500-000000-80-0-0.jpg',
+      avatar: REAL_ARTIST_PORTRAITS['shreya ghoshal'],
       subscribers: '34M Listeners',
       topSong: LOCAL_CATALOG[1]
     },
     {
       name: 'Dua Lipa',
-      avatar: 'https://cdn-images.dzcdn.net/images/artist/877872aaf75694f11d53c318700ab2b5/500x500-000000-80-0-0.jpg',
+      avatar: REAL_ARTIST_PORTRAITS['dua lipa'],
       subscribers: '68M Listeners',
       topSong: LOCAL_CATALOG[8]
     },
     {
       name: 'Jasleen Royal',
-      avatar: 'https://cdn-images.dzcdn.net/images/artist/c83791c10f0ec33e1d8a18b1a8ff9f84/500x500-000000-80-0-0.jpg',
+      avatar: REAL_ARTIST_PORTRAITS['jasleen royal'],
       subscribers: '16M Listeners',
       topSong: LOCAL_CATALOG[5]
     }
@@ -167,25 +183,22 @@ export default function HomeFeed() {
         </div>
       </div>
 
-      {/* Mood & Genre Filter Pills */}
+      {/* Interactive Mood Filter Pills */}
       <div className="mood-chips-bar">
         {moodChips.map((chip, idx) => (
           <button
             key={idx}
             className={`mood-chip ${activeMood === chip.mood ? 'active-mood-chip' : ''}`}
-            onClick={() => {
-              setActiveMood(chip.mood);
-              if (chip.query) handleSearch(chip.query);
-            }}
+            onClick={() => setActiveMood(chip.mood)}
           >
             <span>{chip.label}</span>
           </button>
         ))}
       </div>
 
-      {/* Spotify-Style Quick 6-Tile Grid */}
+      {/* Mood-Matched Quick 6-Tile Grid (Every click plays Related Radio!) */}
       <div className="quick-tiles-grid">
-        {quickPicksTop6.map((track, idx) => {
+        {quickPicksTracks.map((track, idx) => {
           const isCurrent = currentTrack?.id === track.id;
           const isCurrentPlaying = isCurrent && isPlaying;
 
@@ -197,11 +210,16 @@ export default function HomeFeed() {
                 if (isCurrent) {
                   togglePlay();
                 } else {
-                  playTrack(track, LOCAL_CATALOG);
+                  playTrack(track);
                 }
               }}
             >
-              <img src={track.artwork} alt={track.title} className="quick-tile-thumb" />
+              <img
+                src={track.artwork || FALLBACK_ART}
+                onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                alt={track.title}
+                className="quick-tile-thumb"
+              />
               <div className="quick-tile-info">
                 <span className="quick-tile-title">{track.title}</span>
                 <span className="quick-tile-artist">{track.artist}</span>
@@ -213,7 +231,7 @@ export default function HomeFeed() {
                   if (isCurrent) {
                     togglePlay();
                   } else {
-                    playTrack(track, LOCAL_CATALOG);
+                    playTrack(track);
                   }
                 }}
               >
@@ -254,7 +272,7 @@ export default function HomeFeed() {
                 if (currentTrack?.id === activeSpotlight.track.id) {
                   togglePlay();
                 } else {
-                  playTrack(activeSpotlight.track, LOCAL_CATALOG);
+                  playTrack(activeSpotlight.track);
                 }
               }}
             >
@@ -292,7 +310,8 @@ export default function HomeFeed() {
 
         <div className="banner-art-wrap">
           <img
-            src={activeSpotlight.track.artwork}
+            src={activeSpotlight.track.artwork || FALLBACK_ART}
+            onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
             alt={activeSpotlight.track.title}
             className="banner-img"
           />
@@ -341,18 +360,23 @@ export default function HomeFeed() {
 
               return (
                 <div
-                  key={track.id || idx}
+                  key={`${track.id || idx}-${idx}`}
                   className={`listen-again-card ${isCurrent ? 'active-history-card' : ''}`}
                   onClick={() => {
                     if (isCurrent) {
                       togglePlay();
                     } else {
-                      playTrack(track, history);
+                      playTrack(track);
                     }
                   }}
                 >
                   <div className="listen-card-thumb-wrap">
-                    <img src={track.artwork} alt={track.title} className="listen-card-thumb" />
+                    <img
+                      src={track.artwork || FALLBACK_ART}
+                      onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                      alt={track.title}
+                      className="listen-card-thumb"
+                    />
                     <div className="listen-card-overlay">
                       <button className="listen-play-btn glow-yellow">
                         {isCurrentPlaying ? (
@@ -391,12 +415,12 @@ export default function HomeFeed() {
             <TrendingUp size={22} className="section-title-icon" />
             <div>
               <h2 className="home-section-title">Today's Top Hits • India</h2>
-              <span className="section-subtitle">The most streamed tracks right now</span>
+              <span className="section-subtitle">Click any song to launch its smart Related Radio</span>
             </div>
           </div>
           <button
             className="play-all-pill-btn"
-            onClick={() => playTrack(TOP_CHARTS_INDIA[0], TOP_CHARTS_INDIA)}
+            onClick={() => playTrack(TOP_CHARTS_INDIA[0], TOP_CHARTS_INDIA, { keepQueue: true, sourceName: "Today's Top Hits • India" })}
           >
             <Play size={14} fill="currentColor" />
             <span>Play All Charts</span>
@@ -417,11 +441,10 @@ export default function HomeFeed() {
                   if (isCurrent) {
                     togglePlay();
                   } else {
-                    playTrack(track, TOP_CHARTS_INDIA);
+                    playTrack(track);
                   }
                 }}
               >
-                {/* Rank Number or Equalizer */}
                 <div className="chart-rank-col">
                   {isCurrentPlaying ? (
                     <div className="chart-eq">
@@ -441,7 +464,7 @@ export default function HomeFeed() {
                       if (isCurrent) {
                         togglePlay();
                       } else {
-                        playTrack(track, TOP_CHARTS_INDIA);
+                        playTrack(track);
                       }
                     }}
                   >
@@ -453,32 +476,33 @@ export default function HomeFeed() {
                   </button>
                 </div>
 
-                {/* Cover & Title */}
                 <div className="chart-info-col">
-                  <img src={track.artwork} alt={track.title} className="chart-thumb" />
+                  <img
+                    src={track.artwork || FALLBACK_ART}
+                    onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                    alt={track.title}
+                    className="chart-thumb"
+                  />
                   <div className="chart-meta">
                     <span className="chart-title">{track.title}</span>
                     <span className="chart-artist">{track.artist}</span>
                   </div>
                 </div>
 
-                {/* Trend Badge */}
                 <div className="chart-trend-col">
                   <span className="trend-pill">{track.trend}</span>
                 </div>
 
-                {/* Streams Count */}
                 <div className="chart-plays-col">
                   <span className="plays-count">{track.plays || '100M+'} plays</span>
                 </div>
 
-                {/* Duration & Like Button */}
                 <div className="chart-action-col">
                   <button
                     className={`chart-like-btn ${isLiked ? 'liked' : ''}`}
                     onClick={(e) => {
                       e.stopPropagation();
-                      toggleLike(track.id);
+                      toggleLike(track);
                     }}
                     title={isLiked ? 'Unlike' : 'Like'}
                   >
@@ -509,36 +533,54 @@ export default function HomeFeed() {
         </div>
 
         <div className="mixes-grid">
-          {DAILY_MIXES.map((mix) => (
-            <div
-              key={mix.id}
-              className="daily-mix-card"
-              onClick={() => playTrack(mix.tracks[0], mix.tracks)}
-            >
-              <div className="mix-thumb-wrap">
-                <img src={mix.artwork} alt={mix.title} className="mix-thumb" />
-                <div
-                  className="mix-gradient-overlay"
-                  style={{
-                    background: `linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 60%)`
-                  }}
-                />
-                <span
-                  className="mix-accent-pill"
-                  style={{ backgroundColor: mix.accentColor }}
-                >
-                  {mix.title}
-                </span>
-                <button className="mix-play-btn glow-yellow">
-                  <Play size={22} fill="currentColor" className="play-icon-offset" />
-                </button>
+          {DAILY_MIXES.map((mix) => {
+            const isActiveMix = queueSource === mix.title && isPlaying;
+            return (
+              <div
+                key={mix.id}
+                className="daily-mix-card"
+                onClick={() => {
+                  if (queueSource === mix.title) {
+                    togglePlay();
+                  } else {
+                    playTrack(mix.tracks[0], mix.tracks, { keepQueue: true, sourceName: mix.title });
+                  }
+                }}
+              >
+                <div className="mix-thumb-wrap">
+                  <img
+                    src={mix.artwork || FALLBACK_ART}
+                    onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                    alt={mix.title}
+                    className="mix-thumb"
+                  />
+                  <div
+                    className="mix-gradient-overlay"
+                    style={{
+                      background: 'linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 60%)'
+                    }}
+                  />
+                  <span
+                    className="mix-accent-pill"
+                    style={{ backgroundColor: mix.accentColor }}
+                  >
+                    {mix.title}
+                  </span>
+                  <button className="mix-play-btn glow-yellow">
+                    {isActiveMix ? (
+                      <Pause size={22} fill="currentColor" />
+                    ) : (
+                      <Play size={22} fill="currentColor" className="play-icon-offset" />
+                    )}
+                  </button>
+                </div>
+                <div className="mix-info">
+                  <span className="mix-title">{mix.title}</span>
+                  <span className="mix-sub">{mix.subtitle}</span>
+                </div>
               </div>
-              <div className="mix-info">
-                <span className="mix-title">{mix.title}</span>
-                <span className="mix-sub">{mix.subtitle}</span>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </div>
 
@@ -559,12 +601,29 @@ export default function HomeFeed() {
             <div
               key={pl.id}
               className="curated-pl-card"
-              onClick={() => playTrack(pl.songs[0], pl.songs)}
+              onClick={() => {
+                if (onOpenPlaylist) {
+                  onOpenPlaylist(pl.id);
+                } else {
+                  playTrack(pl.songs[0], pl.songs, { keepQueue: true, sourceName: pl.title });
+                }
+              }}
             >
               <div className="curated-pl-thumb-wrap">
-                <img src={pl.artwork} alt={pl.title} className="curated-pl-thumb" />
+                <img
+                  src={pl.artwork || FALLBACK_ART}
+                  onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                  alt={pl.title}
+                  className="curated-pl-thumb"
+                />
                 <div className="curated-pl-overlay">
-                  <button className="grid-play-btn glow-yellow">
+                  <button
+                    className="grid-play-btn glow-yellow"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      playTrack(pl.songs[0], pl.songs, { keepQueue: true, sourceName: pl.title });
+                    }}
+                  >
                     <Play size={22} fill="currentColor" className="play-icon-offset" />
                   </button>
                 </div>
@@ -605,7 +664,12 @@ export default function HomeFeed() {
               }}
             >
               <div className="artist-avatar-container">
-                <img src={artist.avatar} alt={artist.name} className="artist-circle-avatar" />
+                <img
+                  src={artist.avatar || FALLBACK_ART}
+                  onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                  alt={artist.name}
+                  className="artist-circle-avatar"
+                />
                 <div className="artist-play-overlay">
                   <Play size={22} fill="currentColor" />
                 </div>

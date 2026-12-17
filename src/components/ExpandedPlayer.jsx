@@ -19,10 +19,14 @@ import {
   TrendingUp,
   UserCheck,
   Plus,
+  RefreshCw,
+  X,
   Info
 } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 import { fetchSynchronizedLyrics } from '../services/lyricsService';
+
+const FALLBACK_ART = 'https://c.saavncdn.com/423/Arijit-Singh-All-Time-Best-Hindi-Hit-Love-Songs-Collection-Hindi-2026-20261008160834-500x500.jpg';
 
 export default function ExpandedPlayer() {
   const {
@@ -33,6 +37,7 @@ export default function ExpandedPlayer() {
     currentTime,
     duration,
     queue,
+    queueSource,
     currentIndex,
     likedTrackIds,
     isShuffle,
@@ -42,10 +47,11 @@ export default function ExpandedPlayer() {
     playerMediaMode,
     relatedData,
     isAutoplay,
-    
+
     togglePlay,
     playTrack,
     startRadio,
+    refreshRelatedQueue,
     handleNextTrack,
     handlePrevTrack,
     seekTo,
@@ -53,6 +59,7 @@ export default function ExpandedPlayer() {
     seekBackward10,
     toggleLike,
     addToQueue,
+    removeFromQueue,
     setIsAutoplay,
     setIsShuffle,
     setRepeatMode,
@@ -66,34 +73,47 @@ export default function ExpandedPlayer() {
   const lyricsScrollerRef = useRef(null);
   const isUserScrollingRef = useRef(false);
   const scrollTimeoutRef = useRef(null);
-  const [liveLyrics, setLiveLyrics] = useState(currentTrack?.lyrics || []);
+  const durationRef = useRef(duration);
+  useEffect(() => {
+    durationRef.current = duration;
+  }, [duration]);
+
+  const [liveLyrics, setLiveLyrics] = useState([]);
   const [isLoadingLyrics, setIsLoadingLyrics] = useState(false);
 
-  // Studio Synchronized Lyrics Fetcher
+  // Studio Synchronized Lyrics Fetcher (keyed purely by track identity so metadata updates don't flash-reload)
   useEffect(() => {
     if (!currentTrack) return;
     let isCancelled = false;
 
-    setIsLoadingLyrics(true);
-    fetchSynchronizedLyrics(currentTrack.title, currentTrack.artist, duration)
-      .then(lyrics => {
+    const loadLyrics = async () => {
+      setIsLoadingLyrics(true);
+      try {
+        const lyrics = await fetchSynchronizedLyrics(
+          currentTrack.title,
+          currentTrack.artist,
+          durationRef.current
+        );
         if (!isCancelled) {
           setLiveLyrics(lyrics || []);
-          setIsLoadingLyrics(false);
         }
-      })
-      .catch(() => {
+      } catch {
+        // fallback already returned inside service
+      } finally {
         if (!isCancelled) {
           setIsLoadingLyrics(false);
         }
-      });
+      }
+    };
+
+    loadLyrics();
 
     return () => {
       isCancelled = true;
     };
-  }, [currentTrack?.id, currentTrack?.title, duration]);
+  }, [currentTrack]);
 
-  // Compute active lyric line with 150ms anticipation offset for studio sync
+  // Compute active lyric line with 150ms anticipation offset for tight vocal sync
   const activeLyricIndex = useMemo(() => {
     if (!liveLyrics || liveLyrics.length === 0) return -1;
     let idx = -1;
@@ -116,16 +136,31 @@ export default function ExpandedPlayer() {
     }, 2500);
   };
 
-  // Auto-scroll ONLY when active lyric actually advances to the next line (eliminates jank/glitch)
+  // Auto-scroll INSIDE the lyrics container smoothly when active line advances or lyrics panel opens
   useEffect(() => {
-    if (isUserScrollingRef.current) return;
-    if (activeLyricIndex >= 0 && activeLyricRef.current && lyricsScrollerRef.current) {
-      activeLyricRef.current.scrollIntoView({
-        behavior: 'smooth',
-        block: 'center'
+    if (isUserScrollingRef.current || !isExpandedPlayerOpen || expandedTab !== 'lyrics') return;
+    const scroller = lyricsScrollerRef.current;
+    const activeEl = activeLyricRef.current;
+    if (activeLyricIndex >= 0 && scroller && activeEl) {
+      const scrollerRect = scroller.getBoundingClientRect();
+      const activeRect = activeEl.getBoundingClientRect();
+      const targetTop =
+        scroller.scrollTop +
+        (activeRect.top - scrollerRect.top) -
+        scroller.clientHeight / 2 +
+        activeRect.height / 2;
+      scroller.scrollTo({
+        top: Math.max(0, targetTop),
+        behavior: 'smooth'
       });
     }
-  }, [activeLyricIndex]);
+  }, [activeLyricIndex, expandedTab, isExpandedPlayerOpen, liveLyrics]);
+
+  useEffect(() => {
+    return () => {
+      if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
+    };
+  }, []);
 
   const [isDragging, setIsDragging] = useState(false);
   const [dragTime, setDragTime] = useState(0);
@@ -168,7 +203,7 @@ export default function ExpandedPlayer() {
       {/* Background Ambient Glow */}
       <div
         className="ambient-bg"
-        style={{ backgroundImage: `url(${currentTrack.artwork})` }}
+        style={{ backgroundImage: `url(${currentTrack.artwork || FALLBACK_ART})` }}
       />
 
       {/* Header with YT Music Song / Video Switcher */}
@@ -222,7 +257,7 @@ export default function ExpandedPlayer() {
 
         <button
           className={`header-like-btn ${isLiked ? 'liked' : ''}`}
-          onClick={() => toggleLike(currentTrack.id)}
+          onClick={() => toggleLike(currentTrack)}
         >
           <Heart size={22} fill={isLiked ? '#ff4757' : 'none'} color={isLiked ? '#ff4757' : 'currentColor'} />
         </button>
@@ -249,41 +284,44 @@ export default function ExpandedPlayer() {
                   className="yt-open-btn"
                 >
                   <ExternalLink size={14} />
-                  <span>Open Video in YouTube</span>
+                  <span>Open Official Video on YouTube</span>
                 </a>
               </div>
             </div>
           ) : (
             <div className={`album-art-card ${isPlaying ? 'spinning-glow' : ''}`}>
-              <img src={currentTrack.artwork} alt={currentTrack.title} className="expanded-artwork" />
+              <img
+                src={currentTrack.artwork || FALLBACK_ART}
+                onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                alt={currentTrack.title}
+                className="expanded-artwork"
+              />
             </div>
           )}
 
           <div className="track-expanded-meta">
             <div className="quality-pill-banner">
               <Sparkles size={12} />
-              <span>320kbps Ultra HD • Complete Full Song</span>
+              <span>{currentTrack.quality || '320kbps Ultra HD'} • Original Audio</span>
             </div>
             <h1 className="expanded-title">{currentTrack.title}</h1>
             <h3 className="expanded-artist">{currentTrack.artist}</h3>
             <span className="expanded-album">{currentTrack.album} • {currentTrack.releaseYear}</span>
 
-            {/* Quick Radio Button */}
             <div className="expanded-quick-actions">
               <button
                 className="yt-radio-btn"
                 onClick={() => startRadio(currentTrack)}
-                title="Start Endless Radio Mix"
+                title="Start Fresh Related Song Radio"
               >
                 <Radio size={15} />
-                <span>Start Radio</span>
+                <span>Start Related Radio</span>
               </button>
             </div>
           </div>
 
           {/* Expanded Player Integrated Transport Controls */}
           <div className="expanded-transport">
-            {/* Seek Bar */}
             <div className="expanded-seek-row">
               <span className="seek-timestamp">{formatSecs(displayTime)}</span>
               <input
@@ -317,7 +355,6 @@ export default function ExpandedPlayer() {
               <span className="seek-timestamp">{formatSecs(safeDuration)}</span>
             </div>
 
-            {/* Playback Action Buttons */}
             <div className="expanded-btn-row">
               <button
                 className={`ctrl-btn ${isShuffle ? 'active-ctrl' : ''}`}
@@ -343,7 +380,7 @@ export default function ExpandedPlayer() {
                 {isPlaying ? <Pause size={28} fill="currentColor" /> : <Play size={28} fill="currentColor" className="play-icon-offset" />}
               </button>
 
-              <button className="ctrl-btn" onClick={handleNextTrack} title="Next">
+              <button className="ctrl-btn" onClick={() => handleNextTrack()} title="Next">
                 <SkipForward size={24} fill="currentColor" />
               </button>
 
@@ -364,36 +401,46 @@ export default function ExpandedPlayer() {
 
         {/* Right Side: Tab View */}
         <div className="tab-content-panel">
-          {/* UP NEXT Queue with YouTube Music Autoplay Toggle */}
+          {/* UP NEXT Queue with Smart Related Autoplay */}
           {expandedTab === 'upNext' && (
             <div className="up-next-container">
               <div className="queue-header">
                 <div className="queue-title-wrap">
-                  <h3>Playing from {currentTrack.artist} Radio</h3>
-                  <span className="queue-count">{queue.length} Tracks • 320kbps HD</span>
+                  <h3>Playing from {queueSource}</h3>
+                  <span className="queue-count">{queue.length} Related Tracks • Zero Repeat</span>
                 </div>
 
-                {/* YouTube Music Style Autoplay Switch */}
-                <div className="autoplay-toggle-wrap">
-                  <span className="autoplay-label">Autoplay</span>
+                <div className="queue-controls-right">
                   <button
-                    className={`autoplay-switch ${isAutoplay ? 'on' : 'off'}`}
-                    onClick={() => setIsAutoplay(!isAutoplay)}
-                    title={isAutoplay ? 'Autoplay is on (Continuous Music)' : 'Autoplay is off'}
+                    className="queue-refresh-btn"
+                    onClick={refreshRelatedQueue}
+                    title="Load fresh related songs"
                   >
-                    <span className="switch-thumb" />
+                    <RefreshCw size={14} />
                   </button>
+
+                  <div className="autoplay-toggle-wrap">
+                    <span className="autoplay-label">Autoplay</span>
+                    <button
+                      className={`autoplay-switch ${isAutoplay ? 'on' : 'off'}`}
+                      onClick={() => setIsAutoplay(!isAutoplay)}
+                      title={isAutoplay ? 'Autoplay is on (Continuous Related Music)' : 'Autoplay is off'}
+                    >
+                      <span className="switch-thumb" />
+                    </button>
+                  </div>
                 </div>
               </div>
 
               <div className="queue-list">
                 {queue.map((track, idx) => {
                   const isCurrent = idx === currentIndex;
+                  const isPast = idx < currentIndex;
                   return (
                     <div
-                      key={track.id + idx}
-                      className={`queue-item ${isCurrent ? 'current-playing' : ''}`}
-                      onClick={() => playTrack(track)}
+                      key={`${track.id}-${idx}`}
+                      className={`queue-item ${isCurrent ? 'current-playing' : ''} ${isPast ? 'past-queue-item' : ''}`}
+                      onClick={() => playTrack(track, null, { fromQueue: true, queueIndex: idx })}
                     >
                       <span className="queue-index">
                         {isCurrent && isPlaying ? (
@@ -406,12 +453,32 @@ export default function ExpandedPlayer() {
                           idx + 1
                         )}
                       </span>
-                      <img src={track.artwork} alt={track.title} className="queue-thumb" />
+                      <img
+                        src={track.artwork || FALLBACK_ART}
+                        onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                        alt={track.title}
+                        className="queue-thumb"
+                      />
                       <div className="queue-info">
-                        <span className="queue-song-title">{track.title}</span>
+                        <span className="queue-song-title">
+                          {track.title}
+                          {track._userQueued && <span className="queued-badge">Queued</span>}
+                        </span>
                         <span className="queue-artist">{track.artist}</span>
                       </div>
                       <span className="queue-duration">{track.duration}</span>
+                      {!isCurrent && (
+                        <button
+                          className="queue-remove-btn"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            removeFromQueue(idx);
+                          }}
+                          title="Remove from queue"
+                        >
+                          <X size={14} />
+                        </button>
+                      )}
                     </div>
                   );
                 })}
@@ -419,7 +486,7 @@ export default function ExpandedPlayer() {
             </div>
           )}
 
-          {/* Synced Lyrics with Smooth Auto-Scroll */}
+          {/* Synced Lyrics with Smooth Scroll */}
           {expandedTab === 'lyrics' && (
             <div className="lyrics-container">
               <div className="lyrics-header">
@@ -480,28 +547,43 @@ export default function ExpandedPlayer() {
               <div className="related-sub-section">
                 <div className="section-head">
                   <Sparkles size={18} className="sec-icon" />
-                  <h4>You Might Also Like</h4>
+                  <h4>Similar to "{currentTrack.title}"</h4>
                 </div>
                 <div className="yt-related-list">
-                  {(relatedData.youMightLike || []).slice(0, 5).map((track, idx) => (
+                  {(relatedData.youMightLike || []).slice(0, 6).map((track, idx) => (
                     <div
-                      key={track.id || idx}
+                      key={`${track.id || idx}-${idx}`}
                       className="yt-rel-track-row"
                       onClick={() => playTrack(track)}
                     >
-                      <img src={track.artwork} alt={track.title} className="yt-rel-thumb" />
+                      <img
+                        src={track.artwork || FALLBACK_ART}
+                        onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                        alt={track.title}
+                        className="yt-rel-thumb"
+                      />
                       <div className="yt-rel-info">
                         <span className="yt-rel-title">{track.title}</span>
                         <span className="yt-rel-artist">{track.artist}</span>
                       </div>
                       <span className="yt-rel-duration">{track.duration}</span>
                       <button
+                        className="yt-rel-queue-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addToQueue(track);
+                        }}
+                        title="Add to Queue"
+                      >
+                        <Plus size={15} />
+                      </button>
+                      <button
                         className="yt-rel-play-btn"
                         onClick={(e) => {
                           e.stopPropagation();
                           playTrack(track);
                         }}
-                        title="Play"
+                        title="Play & Start Related Radio"
                       >
                         <Play size={16} fill="currentColor" />
                       </button>
@@ -514,21 +596,36 @@ export default function ExpandedPlayer() {
               <div className="related-sub-section">
                 <div className="section-head">
                   <TrendingUp size={18} className="sec-icon" />
-                  <h4>More from {currentTrack.artist.split(/[,&]/)[0].trim()}</h4>
+                  <h4>More from {currentTrack.primarySinger || currentTrack.artist.split(/[,&]/)[0].trim()}</h4>
                 </div>
                 <div className="yt-related-list">
-                  {(relatedData.moreFromArtist || []).slice(0, 5).map((track, idx) => (
+                  {(relatedData.moreFromArtist || []).slice(0, 6).map((track, idx) => (
                     <div
-                      key={track.id || idx}
+                      key={`${track.id || idx}-${idx}`}
                       className="yt-rel-track-row"
                       onClick={() => playTrack(track)}
                     >
-                      <img src={track.artwork} alt={track.title} className="yt-rel-thumb" />
+                      <img
+                        src={track.artwork || FALLBACK_ART}
+                        onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                        alt={track.title}
+                        className="yt-rel-thumb"
+                      />
                       <div className="yt-rel-info">
                         <span className="yt-rel-title">{track.title}</span>
                         <span className="yt-rel-artist">{track.album || track.artist}</span>
                       </div>
                       <span className="yt-rel-duration">{track.duration}</span>
+                      <button
+                        className="yt-rel-queue-btn"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          addToQueue(track);
+                        }}
+                        title="Add to Queue"
+                      >
+                        <Plus size={15} />
+                      </button>
                       <button
                         className="yt-rel-play-btn"
                         onClick={(e) => {
@@ -561,7 +658,12 @@ export default function ExpandedPlayer() {
                       }}
                       title={`Search ${art.name}`}
                     >
-                      <img src={art.avatar} alt={art.name} className="sim-artist-avatar" />
+                      <img
+                        src={art.avatar || FALLBACK_ART}
+                        onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                        alt={art.name}
+                        className="sim-artist-avatar"
+                      />
                       <span className="sim-artist-name">{art.name}</span>
                       <span className="sim-artist-listeners">{art.listeners}</span>
                     </div>
@@ -573,7 +675,7 @@ export default function ExpandedPlayer() {
               <div className="related-sub-section">
                 <div className="section-head">
                   <Info size={18} className="sec-icon" />
-                  <h4>About {currentTrack.artist.split(/[,&]/)[0].trim()}</h4>
+                  <h4>About {currentTrack.primarySinger || currentTrack.artist.split(/[,&]/)[0].trim()}</h4>
                 </div>
                 <div className="artist-bio-card glass-panel">
                   <p className="bio-text">
@@ -586,7 +688,7 @@ export default function ExpandedPlayer() {
                       className="bio-view-btn"
                       onClick={() => {
                         setIsExpandedPlayerOpen(false);
-                        handleSearch(currentTrack.artist.split(/[,&]/)[0].trim());
+                        handleSearch(currentTrack.primarySinger || currentTrack.artist.split(/[,&]/)[0].trim());
                       }}
                     >
                       View All Songs

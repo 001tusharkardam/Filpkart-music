@@ -1,9 +1,11 @@
 import React from 'react';
-import { Play, Disc, UserCheck } from 'lucide-react';
+import { Play } from 'lucide-react';
 import { usePlayer } from '../context/PlayerContext';
 
+const FALLBACK_ART = 'https://c.saavncdn.com/423/Arijit-Singh-All-Time-Best-Hindi-Hit-Love-Songs-Collection-Hindi-2026-20261008160834-500x500.jpg';
+
 export default function GridSection({ items, type = 'albums', title = 'Albums' }) {
-  const { handleSearch } = usePlayer();
+  const { handleSearch, playTrack } = usePlayer();
 
   if (!items || items.length === 0) return null;
 
@@ -23,7 +25,12 @@ export default function GridSection({ items, type = 'albums', title = 'Albums' }
                 onClick={() => handleSearch(item.name)}
               >
                 <div className="artist-avatar-wrap">
-                  <img src={item.avatar} alt={item.name} className="artist-avatar" />
+                  <img
+                    src={item.avatar || FALLBACK_ART}
+                    onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                    alt={item.name}
+                    className="artist-avatar"
+                  />
                   <div className="avatar-overlay">
                     <Play size={24} fill="currentColor" />
                   </div>
@@ -41,10 +48,21 @@ export default function GridSection({ items, type = 'albums', title = 'Albums' }
               <div
                 key={item.id || idx}
                 className="playlist-card"
-                onClick={() => handleSearch(item.title.split(' ')[0])}
+                onClick={() => {
+                  if (item.songs && item.songs.length > 0) {
+                    playTrack(item.songs[0], item.songs, { keepQueue: true, sourceName: item.title });
+                  } else {
+                    handleSearch(item.searchTerm || item.title);
+                  }
+                }}
               >
                 <div className="card-thumb-wrap">
-                  <img src={item.artwork} alt={item.title} className="card-thumb" />
+                  <img
+                    src={item.artwork || FALLBACK_ART}
+                    onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                    alt={item.title}
+                    className="card-thumb"
+                  />
                   <div className="card-play-overlay">
                     <button className="grid-play-btn glow-yellow">
                       <Play size={22} fill="currentColor" className="play-icon-offset" />
@@ -67,7 +85,12 @@ export default function GridSection({ items, type = 'albums', title = 'Albums' }
               onClick={() => handleSearch(item.title)}
             >
               <div className="card-thumb-wrap">
-                <img src={item.artwork} alt={item.title} className="card-thumb" />
+                <img
+                  src={item.artwork || FALLBACK_ART}
+                  onError={(e) => { e.currentTarget.src = FALLBACK_ART; }}
+                  alt={item.title}
+                  className="card-thumb"
+                />
                 <div className="card-play-overlay">
                   <button className="grid-play-btn glow-yellow">
                     <Play size={22} fill="currentColor" className="play-icon-offset" />

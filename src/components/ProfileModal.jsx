@@ -1,22 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   X,
   User,
   Mail,
   ShieldCheck,
-  Lock,
-  Eye,
-  Check,
   LogOut,
   Sparkles,
   Sliders,
   Shield,
   Key,
-  Radio,
-  Headphones,
   CheckCircle2,
-  Download,
-  AlertTriangle
+  Download
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
@@ -25,15 +19,23 @@ export default function ProfileModal() {
     currentUser,
     isProfileModalOpen,
     setIsProfileModalOpen,
+    profileModalTab,
     privacySettings,
     togglePrivacyOption,
     updateProfile,
     logout
   } = useAuth();
 
-  const [activeTab, setActiveTab] = useState('profile'); // 'profile' | 'authorization' | 'security' | 'privacy'
+  const [activeTab, setActiveTab] = useState(profileModalTab || 'profile'); // 'profile' | 'authorization' | 'security' | 'privacy'
   const [editName, setEditName] = useState(currentUser?.name || '');
   const [isSavedNotice, setIsSavedNotice] = useState(false);
+
+  useEffect(() => {
+    if (isProfileModalOpen) {
+      setActiveTab(profileModalTab || 'profile');
+      setEditName(currentUser?.name || '');
+    }
+  }, [isProfileModalOpen, profileModalTab, currentUser?.name]);
 
   if (!isProfileModalOpen || !currentUser) return null;
 
