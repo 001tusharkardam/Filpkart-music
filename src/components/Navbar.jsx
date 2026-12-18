@@ -305,7 +305,7 @@ export default function Navbar() {
       {/* Right: Actions */}
       <div className="nav-right" ref={navRightRef}>
         {/* Audio Output / Cast Popover */}
-        <div className="nav-action-wrap">
+        {/* <div className="nav-action-wrap">
           <button
             className={`icon-btn ${showCastMenu ? 'active-nav-btn' : ''}`}
             onClick={() => {
@@ -350,49 +350,49 @@ export default function Navbar() {
           )}
         </div>
 
-        {/* Notifications / New Releases */}
-        <div className="nav-action-wrap">
-          <button
-            className={`icon-btn notification-btn ${showBellMenu ? 'active-nav-btn' : ''}`}
-            onClick={() => {
-              setShowBellMenu(!showBellMenu);
-              setHasUnreadBell(false);
-              setShowCastMenu(false);
-            }}
-            title="New Releases & Notifications"
-          >
-            <Bell size={20} />
-            {hasUnreadBell && <span className="badge-dot" />}
-          </button>
+        // // {/* Notifications / New Releases */}
+        //  <div className="nav-action-wrap">
+        //   <button */}
+        //     className={`icon-btn notification-btn ${showBellMenu ? 'active-nav-btn' : ''}`}
+        //     onClick={() => {
+        //       setShowBellMenu(!showBellMenu);
+        //       setHasUnreadBell(false);
+        //       setShowCastMenu(false);
+        //     }}
+        //     title="New Releases & Notifications"
+        //   >
+        //     <Bell size={20} />
+        //     {hasUnreadBell && <span className="badge-dot" />}
+        //   </button>
 
-          {showBellMenu && (
-            <div className="nav-popover-menu nav-bell-popover glass-panel">
-              <div className="popover-head">
-                <Sparkles size={16} color="var(--flipkart-yellow)" />
-                <span>Trending & New Releases</span>
-              </div>
-              <div className="bell-releases-list">
-                {newReleaseAlerts.map(track => (
-                  <div
-                    key={track.id}
-                    className="bell-release-row"
-                    onClick={() => {
-                      playTrack(track);
-                      setShowBellMenu(false);
-                    }}
-                  >
-                    <img src={track.artwork} alt={track.title} className="bell-thumb" />
-                    <div className="bell-meta">
-                      <span className="bell-title">{track.title}</span>
-                      <span className="bell-artist">{track.artist}</span>
-                    </div>
-                    <Play size={15} fill="currentColor" color="var(--flipkart-yellow)" />
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
+        //   {showBellMenu && (
+        //     <div className="nav-popover-menu nav-bell-popover glass-panel">
+        //       <div className="popover-head">
+        //         <Sparkles size={16} color="var(--flipkart-yellow)" />
+        //         <span>Trending & New Releases</span>
+        //       </div>
+        //       <div className="bell-releases-list">
+        //         {newReleaseAlerts.map(track => (
+        //           <div
+        //             key={track.id}
+        //             className="bell-release-row"
+        //             onClick={() => {
+        //               playTrack(track);
+        //               setShowBellMenu(false);
+        //             }}
+        //           >
+        //             <img src={track.artwork} alt={track.title} className="bell-thumb" />
+        //             <div className="bell-meta">
+        //               <span className="bell-title">{track.title}</span>
+        //               <span className="bell-artist">{track.artist}</span>
+        //             </div>
+        //             <Play size={15} fill="currentColor" color="var(--flipkart-yellow)" />
+        //           </div>
+        //         ))}
+        //       </div>
+        //     </div>
+        //   )}
+        // </div>
       </div>
 
       {/* Real Web Speech Voice Search Active Modal */}
