@@ -84,7 +84,7 @@ export default function ExpandedPlayer() {
   // Studio Synchronized Lyrics Fetcher (keyed purely by track identity so metadata updates don't flash-reload)
   useEffect(() => {
     if (!currentTrack) return;
-    let isCancelled = false;
+    const controller = new AbortController();
 
     const loadLyrics = async () => {
       setIsLoadingLyrics(true);
@@ -92,15 +92,16 @@ export default function ExpandedPlayer() {
         const lyrics = await fetchSynchronizedLyrics(
           currentTrack.title,
           currentTrack.artist,
-          durationRef.current
+          durationRef.current,
+          { signal: controller.signal }
         );
-        if (!isCancelled) {
+        if (!controller.signal.aborted) {
           setLiveLyrics(lyrics || []);
         }
       } catch {
         // fallback already returned inside service
       } finally {
-        if (!isCancelled) {
+        if (!controller.signal.aborted) {
           setIsLoadingLyrics(false);
         }
       }
@@ -109,7 +110,7 @@ export default function ExpandedPlayer() {
     loadLyrics();
 
     return () => {
-      isCancelled = true;
+      controller.abort();
     };
   }, [currentTrack]);
 

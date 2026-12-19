@@ -5355,6 +5355,17 @@ export const BUILTIN_ACCURATE_LYRICS = {
 };
 
 const lyricsCache = new Map();
+const MAX_LYRICS_CACHE = 60;
+
+function setLyricsCache(key, value) {
+  if (lyricsCache.has(key)) {
+    lyricsCache.delete(key);
+  } else if (lyricsCache.size >= MAX_LYRICS_CACHE) {
+    const oldestKey = lyricsCache.keys().next().value;
+    if (oldestKey !== undefined) lyricsCache.delete(oldestKey);
+  }
+  lyricsCache.set(key, value);
+}
 
 // Key -> expected primary artist token to avoid false positive matches (e.g. Diljit Lover vs Taylor Swift Lover)
 const KEY_ARTIST_HINT = {
@@ -5457,7 +5468,8 @@ export function getBuiltinLyrics(trackTitle, artistName = '') {
 // 2) Live search query on LRCLIB sorted by duration & artist affinity
 // 3) Exact track/artist query on LRCLIB
 // 4) Clean dignified fallback
-export async function fetchSynchronizedLyrics(trackTitle, artistName, durationSec = 210) {
+export async function fetchSynchronizedLyrics(trackTitle, artistName, durationSec = 210, options = {}) {
+  const { signal = null } = options;
   const cacheKey = `${normalizeKey(trackTitle)}::${normalizeKey((artistName || '').split(/[,&]/)[0])}`;
   if (lyricsCache.has(cacheKey)) {
     return lyricsCache.get(cacheKey);
@@ -5466,7 +5478,7 @@ export async function fetchSynchronizedLyrics(trackTitle, artistName, durationSe
   // 1. Check instant accurate built-in studio database
   const builtin = getBuiltinLyrics(trackTitle, artistName);
   if (builtin && builtin.length > 0) {
-    lyricsCache.set(cacheKey, builtin);
+    setLyricsCache(cacheKey, builtin);
     return builtin;
   }
 
@@ -5477,14 +5489,18 @@ export async function fetchSynchronizedLyrics(trackTitle, artistName, durationSe
 
   // 2. Fetch live from LRCLIB API Search
   try {
+    if (signal?.aborted) return [];
     const searchQuery = encodeURIComponent(`${cleanTitle} ${cleanArtist}`.trim());
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 5000);
+    const onAbort = () => controller.abort();
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
 
     const searchRes = await fetch(`https://lrclib.net/api/search?q=${searchQuery}`, {
       signal: controller.signal
     });
     clearTimeout(timeout);
+    if (signal) signal.removeEventListener('abort', onAbort);
 
     if (searchRes.ok) {
       const data = await searchRes.json();
@@ -5502,7 +5518,7 @@ export async function fetchSynchronizedLyrics(trackTitle, artistName, durationSe
 
           const parsed = parseLrcLyrics(syncedMatches[0].syncedLyrics);
           if (parsed.length > 0) {
-            lyricsCache.set(cacheKey, parsed);
+            setLyricsCache(cacheKey, parsed);
             return parsed;
           }
         }
@@ -5516,7 +5532,7 @@ export async function fetchSynchronizedLyrics(trackTitle, artistName, durationSe
               time: idx * step,
               text
             }));
-            lyricsCache.set(cacheKey, plainResult);
+            setLyricsCache(cacheKey, plainResult);
             return plainResult;
           }
         }
@@ -5528,21 +5544,25 @@ export async function fetchSynchronizedLyrics(trackTitle, artistName, durationSe
 
   // 3. Fallback to LRCLIB Exact Get Endpoint
   try {
+    if (signal?.aborted) return [];
     const getUrl = `https://lrclib.net/api/get?track_name=${encodeURIComponent(cleanTitle)}&artist_name=${encodeURIComponent(cleanArtist)}`;
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3500);
+    const onAbort = () => controller.abort();
+    if (signal) signal.addEventListener('abort', onAbort, { once: true });
 
     const res = await fetch(getUrl, {
       signal: controller.signal
     });
     clearTimeout(timeout);
+    if (signal) signal.removeEventListener('abort', onAbort);
 
     if (res.ok) {
       const item = await res.json();
       if (item.syncedLyrics) {
         const parsed = parseLrcLyrics(item.syncedLyrics);
         if (parsed.length > 0) {
-          lyricsCache.set(cacheKey, parsed);
+          setLyricsCache(cacheKey, parsed);
           return parsed;
         }
       }

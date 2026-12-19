@@ -6,9 +6,14 @@ import {
   getInstantRelatedTracks,
   deduplicateTracks,
   extractDedupKeys,
-  isTrackExcluded,
   getCanonicalTitle
 } from '../services/musicApi';
+import {
+  computePersistedQueueWindow,
+  resolveNextTrackCandidate,
+  resolvePrevTrackCandidate,
+  isTrackAlreadyInQueue
+} from '../services/queueEngine';
 
 const PlayerContext = createContext();
 
@@ -20,6 +25,10 @@ const STORAGE_KEYS = {
   LAST_SESSION: 'fm_v2_last_session'
 };
 
+const MAX_BAD_URLS = 50;
+const MAX_WARMED_URLS = 80;
+const SESSION_SAVE_THROTTLE_MS = 5000;
+
 function readJsonStorage(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -30,8 +39,28 @@ function readJsonStorage(key, fallback) {
   return fallback;
 }
 
+function getArtworkMimeType(url) {
+  if (!url) return 'image/jpeg';
+  const lower = url.toLowerCase();
+  if (lower.includes('.webp')) return 'image/webp';
+  if (lower.includes('.png')) return 'image/png';
+  return 'image/jpeg';
+}
+
+function addToBoundedSet(setRef, value, limit) {
+  if (!value) return;
+  const set = setRef.current;
+  if (set.has(value)) return;
+  if (set.size >= limit) {
+    const oldest = set.values().next().value;
+    if (oldest !== undefined) set.delete(oldest);
+  }
+  set.add(value);
+}
+
 export function PlayerProvider({ children }) {
-  const audioRef = useRef(new Audio());
+  // Maintain a single shared HTML5 Audio instance across the entire app lifecycle
+  const audioRef = useRef(typeof Audio !== 'undefined' ? new Audio() : null);
 
   const initialSession = useMemo(() => {
     const saved = readJsonStorage(STORAGE_KEYS.LAST_SESSION, null);
@@ -66,12 +95,13 @@ export function PlayerProvider({ children }) {
   const [audioQuality, setAudioQuality] = useState('320kbps');
   const [sleepTimer, setSleepTimer] = useState(null);
   const sleepTimerIntervalRef = useRef(null);
+  const lastSleepMinsRef = useRef(null);
 
   // Media mode ('song' | 'video')
   const [playerMediaMode, setPlayerMediaMode] = useState('song');
   const [isFullSongEngine] = useState(true);
 
-  // Restore last queue if present, otherwise empty until user picks a song (zero pre-saved clutter)
+  // Restore exact queue & position without resetting playlists on activity/tab recreation
   const [queue, setQueue] = useState(() => {
     if (Array.isArray(initialSession?.queue) && initialSession.queue.length > 0) {
       return initialSession.queue;
@@ -87,9 +117,17 @@ export function PlayerProvider({ children }) {
     return Array.isArray(saved) ? saved : [];
   });
 
-  const [currentIndex, setCurrentIndex] = useState(() => Number(initialSession?.currentIndex) || 0);
-  const [isShuffle, setIsShuffle] = useState(false);
-  const [repeatMode, setRepeatMode] = useState('off'); // 'off' | 'all' | 'one'
+  const [currentIndex, setCurrentIndex] = useState(() => {
+    const qLen = Array.isArray(initialSession?.queue) ? initialSession.queue.length : 0;
+    const savedIdx = Number(initialSession?.currentIndex) || 0;
+    return qLen > 0 ? Math.max(0, Math.min(savedIdx, qLen - 1)) : 0;
+  });
+
+  const [isShuffle, setIsShuffleState] = useState(() => Boolean(initialSession?.isShuffle));
+  const [repeatMode, setRepeatModeState] = useState(() => {
+    const m = initialSession?.repeatMode;
+    return m === 'one' || m === 'all' || m === 'off' ? m : 'off';
+  });
   const [isAutoplay, setIsAutoplay] = useState(true);
 
   // Liked tracks start cleanly empty until user actually likes songs
@@ -143,7 +181,7 @@ export function PlayerProvider({ children }) {
   });
   const [activeFilter, setActiveFilter] = useState('all');
 
-  // Refs synced via effect to eliminate stale closures & satisfy React rules cleanly
+  // Refs synced cleanly to eliminate stale closures inside audio/MediaSession callbacks
   const queueRef = useRef(queue);
   const currentIndexRef = useRef(currentIndex);
   const isShuffleRef = useRef(isShuffle);
@@ -158,6 +196,8 @@ export function PlayerProvider({ children }) {
   const currentTimeRef = useRef(currentTime);
   const durationRef = useRef(duration);
   const isPlaylistQueueRef = useRef(isPlaylistQueue);
+  const queueSourceRef = useRef(queueSource);
+  const likedTrackIdsRef = useRef(likedTrackIds);
 
   useEffect(() => { queueRef.current = queue; }, [queue]);
   useEffect(() => { currentIndexRef.current = currentIndex; }, [currentIndex]);
@@ -173,17 +213,31 @@ export function PlayerProvider({ children }) {
   useEffect(() => { currentTimeRef.current = currentTime; }, [currentTime]);
   useEffect(() => { durationRef.current = duration; }, [duration]);
   useEffect(() => { isPlaylistQueueRef.current = isPlaylistQueue; }, [isPlaylistQueue]);
+  useEffect(() => { queueSourceRef.current = queueSource; }, [queueSource]);
+  useEffect(() => { likedTrackIdsRef.current = likedTrackIds; }, [likedTrackIds]);
 
-  // Anti-repeat & Bad Stream tracking across current listening session
+  // Anti-repeat, shuffle navigation history, caching, and switch lifecycle refs
   const playedKeysRef = useRef(
     new Set(initialSession?.track ? extractDedupKeys(initialSession.track) : [])
   );
   const playedOrderRef = useRef(initialSession?.track ? [initialSession.track] : []);
+  const visitedShuffleIndicesRef = useRef(
+    new Set([Math.max(0, Number(initialSession?.currentIndex) || 0)])
+  );
+  const shuffleNavHistoryRef = useRef([]);
   const badUrlsRef = useRef(new Set());
+  const warmedArtUrlsRef = useRef(new Set());
+  const warmedHeadUrlsRef = useRef(new Set());
+  const warmedSwAudioUrlsRef = useRef(new Set());
   const playRequestIdRef = useRef(0);
   const searchRequestIdRef = useRef(0);
+  const searchAbortRef = useRef(null);
   const radioFetchSeedRef = useRef(null);
   const isSwitchingTrackRef = useRef(false);
+  const switchGuardTimerRef = useRef(null);
+  const audioPrefetchTimerRef = useRef(null);
+  const audioPrefetchAbortRef = useRef(null);
+  const consecutiveErrorCountRef = useRef(0);
   const lastPositionSyncAtRef = useRef(0);
   const pendingResumeTimeRef = useRef(
     initialSession?.track && Number(initialSession.currentTime) > 0
@@ -191,23 +245,33 @@ export function PlayerProvider({ children }) {
       : null
   );
   const lastSessionSaveAtRef = useRef(0);
-  const queueSourceRef = useRef(queueSource);
-  useEffect(() => { queueSourceRef.current = queueSource; }, [queueSource]);
-  const likedTrackIdsRef = useRef(likedTrackIds);
-  useEffect(() => { likedTrackIdsRef.current = likedTrackIds; }, [likedTrackIds]);
+
+  const clearSwitchGuard = useCallback(() => {
+    isSwitchingTrackRef.current = false;
+    if (switchGuardTimerRef.current) {
+      clearTimeout(switchGuardTimerRef.current);
+      switchGuardTimerRef.current = null;
+    }
+  }, []);
 
   const persistLastSession = useCallback((override = {}) => {
     const track = 'track' in override ? override.track : currentTrackRef.current;
     if (!track) return;
     try {
+      const rawQueue = override.queue !== undefined ? override.queue : queueRef.current;
+      const rawIndex = override.currentIndex !== undefined ? override.currentIndex : currentIndexRef.current;
+      const { queue: savedQueue, currentIndex: savedIdx } = computePersistedQueueWindow(rawQueue, rawIndex, 25);
+
       const payload = {
         track,
         currentTime: override.currentTime !== undefined ? override.currentTime : currentTimeRef.current,
         duration: override.duration !== undefined ? override.duration : durationRef.current,
-        queue: (override.queue || queueRef.current || []).slice(0, 25),
-        currentIndex: override.currentIndex !== undefined ? override.currentIndex : currentIndexRef.current,
-        queueSource: override.queueSource || queueSourceRef.current,
+        queue: savedQueue,
+        currentIndex: savedIdx,
+        queueSource: override.queueSource !== undefined ? override.queueSource : queueSourceRef.current,
         isPlaylistQueue: override.isPlaylistQueue !== undefined ? override.isPlaylistQueue : isPlaylistQueueRef.current,
+        isShuffle: override.isShuffle !== undefined ? override.isShuffle : isShuffleRef.current,
+        repeatMode: override.repeatMode !== undefined ? override.repeatMode : repeatModeRef.current,
         updatedAt: Date.now()
       };
       localStorage.setItem(STORAGE_KEYS.LAST_SESSION, JSON.stringify(payload));
@@ -220,13 +284,15 @@ export function PlayerProvider({ children }) {
     if (typeof window === 'undefined' || !('mediaSession' in navigator) || !track) return;
     try {
       const artUrl = track.artwork || LOCAL_CATALOG[0]?.artwork || '';
+      const mimeType = getArtworkMimeType(artUrl);
       const artworkList = artUrl
         ? [
-            { src: artUrl, sizes: '512x512' },
-            { src: artUrl, sizes: '256x256' },
-            { src: artUrl, sizes: '128x128' }
+            { src: artUrl, sizes: '512x512', type: mimeType },
+            { src: artUrl, sizes: '256x256', type: mimeType },
+            { src: '/icon-192.png', sizes: '192x192', type: 'image/png' }
           ]
-        : [];
+        : [{ src: '/icon-192.png', sizes: '192x192', type: 'image/png' }];
+
       navigator.mediaSession.metadata = new MediaMetadata({
         title: track.title || 'Unknown Track',
         artist: track.artist || 'Flipkart Music',
@@ -258,12 +324,62 @@ export function PlayerProvider({ children }) {
     }
   }, []);
 
-  // Pre-warm upcoming track artworks in browser image cache so notification switches are instant without white flashes
+  const requestSwAudioPrecache = useCallback((url) => {
+    if (!url || warmedSwAudioUrlsRef.current.has(url)) return;
+    if (typeof navigator === 'undefined' || !navigator.serviceWorker?.controller) return;
+    addToBoundedSet(warmedSwAudioUrlsRef, url, MAX_WARMED_URLS);
+    try {
+      navigator.serviceWorker.controller.postMessage({ type: 'PRECACHE_AUDIO', url });
+    } catch {
+      // ignore postMessage failures
+    }
+  }, []);
+
+  const scheduleAdjacentAudioPrefetch = useCallback((queueSnapshot, idx) => {
+    if (audioPrefetchTimerRef.current) {
+      clearTimeout(audioPrefetchTimerRef.current);
+      audioPrefetchTimerRef.current = null;
+    }
+    if (audioPrefetchAbortRef.current) {
+      audioPrefetchAbortRef.current.abort();
+      audioPrefetchAbortRef.current = null;
+    }
+    if (!Array.isArray(queueSnapshot) || queueSnapshot.length === 0) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    const candidates = [queueSnapshot[idx + 1], queueSnapshot[idx - 1]]
+      .map(t => t?.audioUrl)
+      .filter(u => u && !badUrlsRef.current.has(u) && !warmedHeadUrlsRef.current.has(u));
+
+    if (candidates.length === 0) return;
+
+    audioPrefetchTimerRef.current = setTimeout(() => {
+      const controller = new AbortController();
+      audioPrefetchAbortRef.current = controller;
+      candidates.forEach(url => {
+        addToBoundedSet(warmedHeadUrlsRef, url, MAX_WARMED_URLS);
+        fetch(url, {
+          mode: 'cors',
+          headers: { Range: 'bytes=0-262143' },
+          signal: controller.signal
+        }).catch(() => {});
+      });
+    }, 450);
+  }, []);
+
+  // Pre-warm nearby artworks once per URL so notification Next & Prev never flash empty artwork
   useEffect(() => {
     if (typeof Image === 'undefined' || !Array.isArray(queue) || queue.length === 0) return;
-    const upcoming = [queue[currentIndex], queue[currentIndex + 1], queue[currentIndex + 2]].filter(Boolean);
-    upcoming.forEach(item => {
-      if (item.artwork) {
+    const nearby = [
+      queue[currentIndex - 1],
+      queue[currentIndex],
+      queue[currentIndex + 1],
+      queue[currentIndex + 2]
+    ].filter(Boolean);
+
+    nearby.forEach(item => {
+      if (item.artwork && !warmedArtUrlsRef.current.has(item.artwork)) {
+        addToBoundedSet(warmedArtUrlsRef, item.artwork, MAX_WARMED_URLS);
         const img = new Image();
         img.decoding = 'async';
         img.src = item.artwork;
@@ -274,6 +390,7 @@ export function PlayerProvider({ children }) {
   // Preload restored last-played track metadata + OS MediaSession on initial mount without autoplaying
   useEffect(() => {
     const audio = audioRef.current;
+    if (!audio) return;
     audio.preload = 'auto';
     if (initialSession?.track) {
       syncMediaSessionMetadata(initialSession.track, 'paused');
@@ -296,7 +413,6 @@ export function PlayerProvider({ children }) {
 
   const recordPlayedTrack = useCallback((track) => {
     if (!track) return;
-    // Keep anti-repeat history bounded to last ~65 songs so endless sessions never stall
     if (playedOrderRef.current.length >= 65) {
       const kept = playedOrderRef.current.slice(-30);
       playedOrderRef.current = kept;
@@ -311,21 +427,25 @@ export function PlayerProvider({ children }) {
   // Core Play Function
   // Options:
   //   keepQueue: true when launching a playlist/mix/chart ("Play All" or Daily Mix)
-  //   fromQueue: true when clicking directly inside Up Next or pressing Next/Prev
+  //   fromQueue: true when clicking inside Up Next or pressing Next/Prev
   //   queueIndex: exact index when navigating inside existing queue
   //   sourceName: label displayed in Up Next header
+  //   recordShuffleHistory: internal boolean to track Shuffle Back stack accurately
   const playTrack = useCallback((track, newQueue = null, options = {}) => {
     if (!track) return;
     const audio = audioRef.current;
+    if (!audio) return;
     const requestId = ++playRequestIdRef.current;
 
     // Keep OS AudioFocus & MediaSession alive across track transitions (never call audio.pause()/audio.load() here)
     isSwitchingTrackRef.current = true;
+    if (switchGuardTimerRef.current) clearTimeout(switchGuardTimerRef.current);
+    switchGuardTimerRef.current = setTimeout(() => {
+      isSwitchingTrackRef.current = false;
+    }, 5000);
 
-    // Switching to audio playback cleanly exits broken/silent video overlay state
     setPlayerMediaMode('song');
     pendingResumeTimeRef.current = null;
-
     setCurrentTime(0);
     currentTimeRef.current = 0;
 
@@ -334,10 +454,17 @@ export function PlayerProvider({ children }) {
     syncMediaSessionMetadata(track, 'playing');
     syncMediaSessionPosition(0, nextDur > 0 ? nextDur : 210, playbackRateRef.current);
 
-    // Record track in session anti-repeat memory
-    recordPlayedTrack(track);
+    if (track.durationMs) {
+      setDuration(nextDur);
+      durationRef.current = nextDur;
+    }
 
-    const { keepQueue = false, fromQueue = false, queueIndex = null, sourceName = null } = options;
+    const {
+      keepQueue = false,
+      fromQueue = false,
+      queueIndex = null,
+      sourceName = null
+    } = options;
 
     let savedQueue = queueRef.current;
     let savedIndex = currentIndexRef.current;
@@ -348,8 +475,9 @@ export function PlayerProvider({ children }) {
       setCurrentIndex(queueIndex);
       currentIndexRef.current = queueIndex;
       savedIndex = queueIndex;
+      visitedShuffleIndicesRef.current.add(queueIndex);
     } else if (keepQueue && Array.isArray(newQueue) && newQueue.length > 0) {
-      // Deduplicated Curated Playlist / Album / Mix queue
+      // Deduplicated Curated Playlist / Album / Mix queue (preserved faithfully across Next/Prev!)
       const dedupedList = deduplicateTracks(newQueue);
       const foundIdx = dedupedList.findIndex(
         t => t.id === track.id || getCanonicalTitle(t.title) === getCanonicalTitle(track.title)
@@ -367,12 +495,14 @@ export function PlayerProvider({ children }) {
       setQueueSource(savedSource);
       queueSourceRef.current = savedSource;
       radioFetchSeedRef.current = `playlist:${track.id}`;
+      visitedShuffleIndicesRef.current = new Set([targetIdx]);
+      shuffleNavHistoryRef.current = [];
       savedQueue = assembled;
       savedIndex = targetIdx;
       savedIsPlaylist = true;
     } else {
       // Playing ANY individual song (Home card, Spotlight, Search result, Related song, History)
-      // Immediately build a fresh Song-Related Radio Queue so Next ALWAYS plays related tracks!
+      // Immediately build a fresh Song-Related Radio Queue synchronously so Next NEVER waits on network
       const instantRelated = getInstantRelatedTracks(track, playedKeysRef.current);
       const radioSeedQueue = [track, ...instantRelated.slice(0, 8)];
 
@@ -385,54 +515,24 @@ export function PlayerProvider({ children }) {
       savedSource = sourceName || `${track.title} Radio`;
       setQueueSource(savedSource);
       queueSourceRef.current = savedSource;
-      // Mark that live JioSaavn related tracks should upgrade the tail once fetched
       radioFetchSeedRef.current = `song:${track.id}:${requestId}`;
+      visitedShuffleIndicesRef.current = new Set([0]);
+      shuffleNavHistoryRef.current = [];
       savedQueue = radioSeedQueue;
       savedIndex = 0;
       savedIsPlaylist = false;
     }
 
-    // Add to listening history & persist in localStorage
-    setHistory(prev => {
-      const targetCanon = getCanonicalTitle(track.title);
-      const filtered = prev.filter(
-        t => t.id !== track.id && getCanonicalTitle(t.title) !== targetCanon
-      );
-      const updated = [track, ...filtered].slice(0, 30);
-      try {
-        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updated));
-      } catch {
-        // ignore quota errors
-      }
-      return updated;
-    });
-
     setCurrentTrack(track);
     currentTrackRef.current = track;
 
-    // Resolve valid audio stream
+    // Resolve valid audio stream immediately & start audio.play() BEFORE blocking localStorage serialization
     let src = track.audioUrl;
     if (!src || badUrlsRef.current.has(src)) {
       const fallbackRelated = getInstantRelatedTracks(track);
       src = fallbackRelated[0]?.audioUrl || LOCAL_CATALOG[0].audioUrl;
     }
 
-    if (track.durationMs) {
-      setDuration(nextDur);
-      durationRef.current = nextDur;
-    }
-
-    persistLastSession({
-      track,
-      currentTime: 0,
-      duration: nextDur,
-      queue: savedQueue,
-      currentIndex: savedIndex,
-      queueSource: savedSource,
-      isPlaylistQueue: savedIsPlaylist
-    });
-
-    // Swap src directly without audio.pause() or audio.load() so Chrome Android keeps notification active
     audio.preload = 'auto';
     audio.src = src;
     audio.playbackRate = playbackRateRef.current;
@@ -445,7 +545,8 @@ export function PlayerProvider({ children }) {
       playPromise
         .then(() => {
           if (playRequestIdRef.current !== requestId) return;
-          isSwitchingTrackRef.current = false;
+          clearSwitchGuard();
+          consecutiveErrorCountRef.current = 0;
           setIsPlaying(true);
           isPlayingRef.current = true;
           setIsBuffering(false);
@@ -458,7 +559,7 @@ export function PlayerProvider({ children }) {
         .catch(err => {
           if (playRequestIdRef.current !== requestId) return;
           if (err.name === 'AbortError') return;
-          isSwitchingTrackRef.current = false;
+          clearSwitchGuard();
           console.warn('Playback paused/blocked:', err.message);
           setIsPlaying(false);
           isPlayingRef.current = false;
@@ -472,81 +573,126 @@ export function PlayerProvider({ children }) {
           }
         });
     }
-  }, [persistLastSession, recordPlayedTrack, syncMediaSessionMetadata, syncMediaSessionPosition]);
 
-  // Helper to fetch & upgrade queue with live JioSaavn Related Songs (without repeating!)
+    // Non-blocking anti-repeat tracking, history & session persistence + adjacent pre-warming
+    recordPlayedTrack(track);
+    scheduleAdjacentAudioPrefetch(savedQueue, savedIndex);
+
+    const scheduleDeferredSave = () => {
+      setHistory(prev => {
+        const targetCanon = getCanonicalTitle(track.title);
+        const filtered = prev.filter(
+          t => t.id !== track.id && getCanonicalTitle(t.title) !== targetCanon
+        );
+        const updated = [track, ...filtered].slice(0, 30);
+        try {
+          localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(updated));
+        } catch {
+          // ignore quota errors
+        }
+        return updated;
+      });
+
+      persistLastSession({
+        track,
+        currentTime: 0,
+        duration: nextDur,
+        queue: savedQueue,
+        currentIndex: savedIndex,
+        queueSource: savedSource,
+        isPlaylistQueue: savedIsPlaylist
+      });
+    };
+
+    if (typeof queueMicrotask === 'function') {
+      queueMicrotask(scheduleDeferredSave);
+    } else {
+      scheduleDeferredSave();
+    }
+  }, [clearSwitchGuard, persistLastSession, recordPlayedTrack, scheduleAdjacentAudioPrefetch, syncMediaSessionMetadata, syncMediaSessionPosition]);
+
+  // Background Related Info & Radio Tail Upgrader (NEVER mutates active Playlist queues!)
   useEffect(() => {
     if (!currentTrack) return;
-    let isCancelled = false;
+    const controller = new AbortController();
     const activeTrack = currentTrack;
     const expectedSeedPrefix = `song:${activeTrack.id}:`;
 
-    fetchRelatedMusic(activeTrack, playedKeysRef.current).then(res => {
-      if (isCancelled || !res) return;
+    const curQueue = queueRef.current || [];
+    const curIdx = currentIndexRef.current;
+    const aheadCount = Math.max(0, curQueue.length - (curIdx + 1));
+
+    const needsInitialRadioTail = Boolean(
+      !isPlaylistQueueRef.current &&
+      radioFetchSeedRef.current &&
+      radioFetchSeedRef.current.startsWith(expectedSeedPrefix)
+    );
+    const needsRadioTopUp = !isPlaylistQueueRef.current && isAutoplayRef.current && aheadCount <= 3;
+
+    // Fetch live related songs + artist metadata (cancelled automatically if user skips rapidly)
+    fetchRelatedMusic(activeTrack, playedKeysRef.current, { signal: controller.signal }).then(res => {
+      if (controller.signal.aborted || !res) return;
       setRelatedData(res);
 
-      // Build merged pool of genuinely related & unplayed songs
+      // Strictly preserve Playlists / Mixes / Albums without polluting them with random radio tracks
+      if (isPlaylistQueueRef.current || (!needsInitialRadioTail && !needsRadioTopUp)) {
+        return;
+      }
+
       const freshRelated = deduplicateTracks(
         [...(res.youMightLike || []), ...(res.moreFromArtist || [])],
         playedKeysRef.current,
         { filterDerivatives: true, seedTrack: activeTrack }
       );
 
-      // Compute mode outside state updater so React StrictMode double-invocation never drops Mode A
-      const shouldReplaceAutoTail = Boolean(
-        !isPlaylistQueueRef.current &&
-        radioFetchSeedRef.current &&
-        radioFetchSeedRef.current.startsWith(expectedSeedPrefix)
-      );
-      if (shouldReplaceAutoTail) {
+      if (needsInitialRadioTail) {
         radioFetchSeedRef.current = null;
       }
 
       setQueue(prevQueue => {
-        const curIdx = currentIndexRef.current;
-        const ahead = prevQueue.slice(curIdx + 1);
+        if (isPlaylistQueueRef.current) return prevQueue;
+        const idx = currentIndexRef.current;
+        const head = prevQueue.slice(0, idx + 1);
+        const ahead = prevQueue.slice(idx + 1);
         const userQueuedAhead = ahead.filter(t => t._userQueued);
 
-        // Build exclusion set containing past + current + user-queued tracks
         const qExclude = new Set(playedKeysRef.current);
-        prevQueue.slice(0, curIdx + 1).forEach(t => extractDedupKeys(t).forEach(k => qExclude.add(k)));
+        head.forEach(t => extractDedupKeys(t).forEach(k => qExclude.add(k)));
         userQueuedAhead.forEach(t => extractDedupKeys(t).forEach(k => qExclude.add(k)));
 
-        const cleanFresh = deduplicateTracks(freshRelated, qExclude).slice(0, 12);
-        if (cleanFresh.length === 0) return prevQueue;
-
-        // Mode A: User clicked an individual song -> replace auto-seeded local tail with REAL live JioSaavn related songs
-        if (shouldReplaceAutoTail) {
-          const base = prevQueue.slice(0, curIdx + 1);
-          return [...base, ...userQueuedAhead, ...cleanFresh];
-        }
-
-        // Mode B: Playlist or active Radio is running low ahead (<= 3 songs remaining)
-        if (isAutoplayRef.current && ahead.length <= 3) {
+        let nextQueue = prevQueue;
+        if (needsInitialRadioTail) {
+          const cleanFresh = deduplicateTracks(freshRelated, qExclude).slice(0, 14);
+          if (cleanFresh.length > 0) {
+            nextQueue = [...head, ...userQueuedAhead, ...cleanFresh];
+          }
+        } else if (isAutoplayRef.current && ahead.length <= 3) {
           ahead.forEach(t => extractDedupKeys(t).forEach(k => qExclude.add(k)));
-          const extra = deduplicateTracks(freshRelated, qExclude).slice(0, 8);
+          const extra = deduplicateTracks(freshRelated, qExclude).slice(0, 10);
           if (extra.length > 0) {
-            return [...prevQueue, ...extra];
+            nextQueue = [...prevQueue, ...extra];
           }
         }
 
-        return prevQueue;
+        if (nextQueue !== prevQueue) {
+          queueRef.current = nextQueue;
+          scheduleAdjacentAudioPrefetch(nextQueue, idx);
+        }
+        return nextQueue;
       });
     });
 
     return () => {
-      isCancelled = true;
+      controller.abort();
     };
-  }, [currentTrack]);
+  }, [currentTrack, scheduleAdjacentAudioPrefetch]);
 
-  // Explicit "Start Radio" button
-  const startRadio = useCallback(async (track) => {
+  const startRadio = useCallback((track) => {
     if (!track) return;
     showToast(`Starting ${track.title} Radio...`);
     playTrack(track, null, { sourceName: `${track.title} Radio` });
   }, [playTrack, showToast]);
 
-  // Refresh upcoming auto-tracks in queue without interrupting current song
   const refreshRelatedQueue = useCallback(async () => {
     const track = currentTrackRef.current;
     if (!track) return;
@@ -572,114 +718,127 @@ export function PlayerProvider({ children }) {
 
       const nextQ = [...head, ...userQueued, ...fresh];
       queueRef.current = nextQ;
+      persistLastSession({ queue: nextQ, currentIndex: curIdx });
       return nextQ;
     });
-  }, [showToast]);
+  }, [persistLastSession, showToast]);
 
-  // Next Track Engine (Strictly avoids repeating already-played songs!)
-  const handleNextTrack = useCallback(async (options = {}) => {
+  // Next Track Engine — 100% Synchronous inside lockscreen / notification / ended events!
+  const handleNextTrack = useCallback((options = {}) => {
     const { fromEnded = false } = options;
-
-    if (fromEnded && repeatModeRef.current === 'one') {
-      const audio = audioRef.current;
-      audio.currentTime = 0;
-      audio.play().catch(() => {});
-      return;
-    }
-
+    const audio = audioRef.current;
     const curQueue = queueRef.current || [];
     const curIdx = currentIndexRef.current;
     const activeTrack = currentTrackRef.current;
 
-    // Candidate indices strictly after currentIndex (for normal) or anywhere unplayed (for shuffle)
-    let chosenIdx = -1;
+    const decision = resolveNextTrackCandidate({
+      queue: curQueue,
+      currentIndex: curIdx,
+      fromEnded,
+      isShuffle: isShuffleRef.current,
+      repeatMode: repeatModeRef.current,
+      isPlaylistQueue: isPlaylistQueueRef.current,
+      isAutoplay: isAutoplayRef.current,
+      playedKeys: playedKeysRef.current,
+      badUrls: badUrlsRef.current,
+      visitedShuffleIndices: visitedShuffleIndicesRef.current
+    });
 
-    if (isShuffleRef.current && curQueue.length > 1) {
-      // Pick randomly ONLY among tracks not yet played in this session and not broken
-      const unplayedIndices = [];
-      for (let i = 0; i < curQueue.length; i++) {
-        const cand = curQueue[i];
-        if (i === curIdx) continue;
-        if (cand.audioUrl && badUrlsRef.current.has(cand.audioUrl)) continue;
-        if (!isTrackExcluded(cand, playedKeysRef.current)) {
-          unplayedIndices.push(i);
-        }
+    if (decision.action === 'replay-current') {
+      if (audio) {
+        isSwitchingTrackRef.current = true;
+        audio.currentTime = 0;
+        setCurrentTime(0);
+        currentTimeRef.current = 0;
+        const liveDur = (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0)
+          ? audio.duration
+          : durationRef.current;
+        syncMediaSessionPosition(0, liveDur, playbackRateRef.current);
+        audio.play()
+          .then(() => {
+            clearSwitchGuard();
+            setIsPlaying(true);
+            isPlayingRef.current = true;
+            if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+              try {
+                navigator.mediaSession.playbackState = 'playing';
+              } catch {
+                // ignore
+              }
+            }
+          })
+          .catch(() => {
+            clearSwitchGuard();
+            setIsPlaying(false);
+            isPlayingRef.current = false;
+          });
       }
-
-      if (unplayedIndices.length > 0) {
-        chosenIdx = unplayedIndices[Math.floor(Math.random() * unplayedIndices.length)];
-      }
-    } else {
-      // Advance sequentially, skipping any track already played in session (unless user queued it or Repeat All is ON)
-      for (let i = curIdx + 1; i < curQueue.length; i++) {
-        const cand = curQueue[i];
-        if (cand.audioUrl && badUrlsRef.current.has(cand.audioUrl)) continue;
-        if (cand._userQueued || repeatModeRef.current === 'all' || !isTrackExcluded(cand, playedKeysRef.current)) {
-          chosenIdx = i;
-          break;
-        }
-      }
-    }
-
-    if (chosenIdx !== -1 && curQueue[chosenIdx]) {
-      playTrack(curQueue[chosenIdx], null, { fromQueue: true, queueIndex: chosenIdx });
       return;
     }
 
-    // Queue exhausted!
-    if (repeatModeRef.current === 'all' && curQueue.length > 0) {
-      // Clear played keys for queue cycle when user explicitly requested Repeat All
-      playedKeysRef.current = new Set();
-      playTrack(curQueue[0], null, { fromQueue: true, queueIndex: 0 });
+    if (decision.action === 'play-index' && curQueue[decision.index]) {
+      if (decision.shouldResetCycle) {
+        visitedShuffleIndicesRef.current = new Set([decision.index]);
+        if (repeatModeRef.current === 'all') {
+          playedKeysRef.current = new Set();
+        }
+      }
+      if (isShuffleRef.current) {
+        shuffleNavHistoryRef.current = [...shuffleNavHistoryRef.current.slice(-29), curIdx];
+      }
+      playTrack(curQueue[decision.index], null, { fromQueue: true, queueIndex: decision.index });
       return;
     }
 
-    // Autoplay continuous discovery: fetch MORE unplayed related tracks for the current song!
-    if (isAutoplayRef.current && activeTrack) {
-      const reqSnapshot = playRequestIdRef.current;
-      const liveRel = await fetchRelatedMusic(activeTrack, playedKeysRef.current);
-      if (playRequestIdRef.current !== reqSnapshot) return;
+    if (decision.action === 'stop') {
+      clearSwitchGuard();
+      if (audio && !audio.paused) {
+        audio.pause();
+      }
+      setIsPlaying(false);
+      isPlayingRef.current = false;
+      setIsBuffering(false);
+      if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+        try {
+          navigator.mediaSession.playbackState = 'paused';
+        } catch {
+          // ignore
+        }
+      }
+      persistLastSession({ currentTime: 0 });
+      return;
+    }
 
-      const latestQueue = queueRef.current || [];
-      const livePool = deduplicateTracks(
-        [...(liveRel?.youMightLike || []), ...(liveRel?.moreFromArtist || [])],
-        playedKeysRef.current,
-        { filterDerivatives: true, seedTrack: activeTrack }
-      ).filter(t => !badUrlsRef.current.has(t.audioUrl));
+    // Synchronous continuous Autoplay fallback so locked-screen `ended` NEVER stalls waiting on fetch()
+    if (activeTrack) {
+      let additions = getInstantRelatedTracks(activeTrack, playedKeysRef.current)
+        .filter(t => t.audioUrl && !badUrlsRef.current.has(t.audioUrl));
 
-      if (livePool.length > 0) {
-        const updatedQueue = [...latestQueue, ...livePool.slice(0, 10)];
-        setQueue(updatedQueue);
-        queueRef.current = updatedQueue;
-        const nextIndex = latestQueue.length;
-        playTrack(updatedQueue[nextIndex], null, { fromQueue: true, queueIndex: nextIndex });
-        return;
+      if (additions.length === 0) {
+        // Exhausted session unplayed pool (>25 songs): keep currentTrack excluded & reset cycle cleanly
+        const currentKeys = new Set(extractDedupKeys(activeTrack));
+        playedKeysRef.current = currentKeys;
+        playedOrderRef.current = [activeTrack];
+        additions = getInstantRelatedTracks(activeTrack, currentKeys)
+          .filter(t => t.audioUrl && !badUrlsRef.current.has(t.audioUrl));
       }
 
-      // Local similarity fallback for offline edge case
-      const localUnplayed = getInstantRelatedTracks(activeTrack, playedKeysRef.current);
-      if (localUnplayed.length > 0) {
-        const updatedQueue = [...latestQueue, ...localUnplayed];
+      if (additions.length > 0) {
+        const tailSlice = additions.slice(0, 8);
+        const updatedQueue = [...curQueue, ...tailSlice];
+        const nextIndex = curQueue.length;
         setQueue(updatedQueue);
         queueRef.current = updatedQueue;
-        const nextIndex = latestQueue.length;
+        if (isShuffleRef.current) {
+          shuffleNavHistoryRef.current = [...shuffleNavHistoryRef.current.slice(-29), curIdx];
+        }
         playTrack(updatedQueue[nextIndex], null, { fromQueue: true, queueIndex: nextIndex });
         return;
       }
     }
 
-    // Absolute last resort if every single online + offline track was heard (>30+ songs): reset session played history EXCEPT currentTrack so a different song plays cleanly
-    const currentKeys = new Set(extractDedupKeys(activeTrack));
-    playedKeysRef.current = currentKeys;
-    playedOrderRef.current = activeTrack ? [activeTrack] : [];
-    const freshStart = getInstantRelatedTracks(activeTrack, currentKeys);
-    if (freshStart.length > 0) {
-      const resetQ = [...curQueue, ...freshStart.slice(0, 6)];
-      setQueue(resetQ);
-      queueRef.current = resetQ;
-      playTrack(resetQ[curQueue.length], null, { fromQueue: true, queueIndex: curQueue.length });
-    }
-  }, [playTrack]);
+    clearSwitchGuard();
+  }, [clearSwitchGuard, persistLastSession, playTrack, syncMediaSessionPosition]);
 
   const seekTo = useCallback((seconds) => {
     const audio = audioRef.current;
@@ -702,35 +861,54 @@ export function PlayerProvider({ children }) {
   }, [persistLastSession, syncMediaSessionPosition]);
 
   const handlePrevTrack = useCallback(() => {
-    const curQueue = queueRef.current;
-    if (!curQueue || curQueue.length === 0) return;
+    const curQueue = queueRef.current || [];
+    if (curQueue.length === 0) return;
     const audio = audioRef.current;
-    // Spotify/Apple convention: if >3s into song, restart current song first
-    if (audio && audio.currentTime > 3) {
+    const effectiveTime = audio && !isNaN(audio.currentTime) && audio.currentTime > 0
+      ? audio.currentTime
+      : currentTimeRef.current;
+
+    const decision = resolvePrevTrackCandidate({
+      queue: curQueue,
+      currentIndex: currentIndexRef.current,
+      currentTime: effectiveTime,
+      repeatMode: repeatModeRef.current,
+      isShuffle: isShuffleRef.current,
+      navHistory: shuffleNavHistoryRef.current,
+      badUrls: badUrlsRef.current
+    });
+
+    if (decision.action === 'restart-current') {
       seekTo(0);
       return;
     }
-    const prevIdx = currentIndexRef.current > 0
-      ? currentIndexRef.current - 1
-      : curQueue.length - 1;
-    playTrack(curQueue[prevIdx], null, { fromQueue: true, queueIndex: prevIdx });
+
+    if (decision.action === 'play-index' && curQueue[decision.index]) {
+      if (typeof decision.trimHistoryTo === 'number') {
+        shuffleNavHistoryRef.current = shuffleNavHistoryRef.current.slice(0, decision.trimHistoryTo);
+      }
+      playTrack(curQueue[decision.index], null, { fromQueue: true, queueIndex: decision.index });
+    }
   }, [playTrack, seekTo]);
 
   const resumePlayback = useCallback(() => {
     const audio = audioRef.current;
     const track = currentTrackRef.current;
-    if (!track) return;
+    if (!audio || !track) return;
 
+    consecutiveErrorCountRef.current = 0;
     setPlayerMediaMode('song');
     syncMediaSessionMetadata(track, 'playing');
 
     if (!audio.src || audio.src === '' || audio.src === 'about:blank') {
       audio.src = track.audioUrl || LOCAL_CATALOG[0].audioUrl;
     }
+    audio.playbackRate = playbackRateRef.current;
+
     const p = audio.play();
     if (p !== undefined) {
       p.then(() => {
-        isSwitchingTrackRef.current = false;
+        clearSwitchGuard();
         setIsPlaying(true);
         isPlayingRef.current = true;
         if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
@@ -747,12 +925,14 @@ export function PlayerProvider({ children }) {
         isPlayingRef.current = false;
       });
     }
-  }, [syncMediaSessionMetadata]);
+  }, [clearSwitchGuard, syncMediaSessionMetadata]);
 
   const pausePlayback = useCallback(() => {
     const audio = audioRef.current;
-    isSwitchingTrackRef.current = false;
-    audio.pause();
+    clearSwitchGuard();
+    if (audio && !audio.paused) {
+      audio.pause();
+    }
     setIsPlaying(false);
     isPlayingRef.current = false;
     if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
@@ -762,7 +942,33 @@ export function PlayerProvider({ children }) {
         // ignore
       }
     }
-  }, []);
+    persistLastSession();
+  }, [clearSwitchGuard, persistLastSession]);
+
+  const stopPlayback = useCallback(() => {
+    const audio = audioRef.current;
+    clearSwitchGuard();
+    if (audio) {
+      audio.pause();
+      try {
+        audio.currentTime = 0;
+      } catch {
+        // ignore
+      }
+    }
+    setCurrentTime(0);
+    currentTimeRef.current = 0;
+    setIsPlaying(false);
+    isPlayingRef.current = false;
+    if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+      try {
+        navigator.mediaSession.playbackState = 'paused';
+      } catch {
+        // ignore
+      }
+    }
+    persistLastSession({ currentTime: 0 });
+  }, [clearSwitchGuard, persistLastSession]);
 
   const togglePlay = useCallback(() => {
     const track = currentTrackRef.current;
@@ -794,7 +1000,7 @@ export function PlayerProvider({ children }) {
   const setVolumeLevel = useCallback((val) => {
     const safeVol = Math.max(0, Math.min(1, val));
     const audio = audioRef.current;
-    audio.volume = safeVol;
+    if (audio) audio.volume = safeVol;
     setVolume(safeVol);
     volumeRef.current = safeVol;
     setIsMuted(safeVol === 0);
@@ -810,13 +1016,13 @@ export function PlayerProvider({ children }) {
     const audio = audioRef.current;
     if (isMutedRef.current) {
       const target = volumeRef.current > 0 ? volumeRef.current : 0.85;
-      audio.volume = target;
+      if (audio) audio.volume = target;
       setVolume(target);
       volumeRef.current = target;
       setIsMuted(false);
       isMutedRef.current = false;
     } else {
-      audio.volume = 0;
+      if (audio) audio.volume = 0;
       setIsMuted(true);
       isMutedRef.current = true;
     }
@@ -825,18 +1031,24 @@ export function PlayerProvider({ children }) {
   const setPlaybackRate = useCallback((rate) => {
     const audio = audioRef.current;
     if (audio) {
+      audio.defaultPlaybackRate = rate;
       audio.playbackRate = rate;
       setPlaybackRateState(rate);
       playbackRateRef.current = rate;
+      const liveDur = (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0)
+        ? audio.duration
+        : durationRef.current;
+      syncMediaSessionPosition(audio.currentTime || currentTimeRef.current, liveDur, rate);
       showToast(`Playback speed set to ${rate}x`);
     }
-  }, [showToast]);
+  }, [showToast, syncMediaSessionPosition]);
 
   const setTimerMinutes = useCallback((mins) => {
     if (sleepTimerIntervalRef.current) {
       clearInterval(sleepTimerIntervalRef.current);
       sleepTimerIntervalRef.current = null;
     }
+    lastSleepMinsRef.current = null;
 
     if (!mins) {
       setSleepTimer(null);
@@ -850,6 +1062,7 @@ export function PlayerProvider({ children }) {
       return;
     }
 
+    lastSleepMinsRef.current = mins;
     setSleepTimer(mins);
     showToast(`Sleep timer set for ${mins} minutes`);
     let secondsLeft = mins * 60;
@@ -858,16 +1071,18 @@ export function PlayerProvider({ children }) {
       if (secondsLeft <= 0) {
         clearInterval(sleepTimerIntervalRef.current);
         sleepTimerIntervalRef.current = null;
+        lastSleepMinsRef.current = null;
         setSleepTimer(null);
-        if (audioRef.current) {
-          audioRef.current.pause();
-          setIsPlaying(false);
-        }
+        pausePlayback();
       } else {
-        setSleepTimer(Math.ceil(secondsLeft / 60));
+        const nextMins = Math.ceil(secondsLeft / 60);
+        if (nextMins !== lastSleepMinsRef.current) {
+          lastSleepMinsRef.current = nextMins;
+          setSleepTimer(nextMins);
+        }
       }
     }, 1000);
-  }, [showToast]);
+  }, [pausePlayback, showToast]);
 
   const toggleLike = useCallback((trackInput) => {
     const trackObj = typeof trackInput === 'object'
@@ -901,13 +1116,35 @@ export function PlayerProvider({ children }) {
     });
   }, [showToast]);
 
-  // Direct HTML5 Audio Events (mounted ONCE cleanly with stable refs)
+  // Direct HTML5 Audio Events & OS MediaSession Bindings (single persistent engine)
   useEffect(() => {
     const audio = audioRef.current;
+    if (!audio) return;
     audio.volume = volumeRef.current;
 
+    const findOfflineCachedTrack = async (excludeSrc) => {
+      if (typeof caches === 'undefined') return null;
+      try {
+        const cache = await caches.open('flipkart-music-audio-v1');
+        const curQueue = queueRef.current || [];
+        const pool = [...curQueue.slice(currentIndexRef.current + 1), ...curQueue, ...LOCAL_CATALOG];
+        for (let i = 0; i < pool.length; i++) {
+          const item = pool[i];
+          if (!item?.audioUrl || item.audioUrl === excludeSrc) continue;
+          const match = await cache.match(item.audioUrl);
+          if (match) {
+            const qIdx = curQueue.findIndex(q => q.id === item.id);
+            return { track: item, qIdx };
+          }
+        }
+      } catch {
+        // ignore CacheStorage read failures
+      }
+      return null;
+    };
+
     const onPlay = () => {
-      isSwitchingTrackRef.current = false;
+      clearSwitchGuard();
       setIsPlaying(true);
       isPlayingRef.current = true;
       setIsBuffering(false);
@@ -920,10 +1157,12 @@ export function PlayerProvider({ children }) {
       }
     };
 
+    // Handles explicit user pause AND OS interruptions (incoming calls, another app audio focus, headphone disconnect)
     const onPause = () => {
       if (isSwitchingTrackRef.current || audio.ended) return;
       setIsPlaying(false);
       isPlayingRef.current = false;
+      setIsBuffering(false);
       if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
         try {
           navigator.mediaSession.playbackState = 'paused';
@@ -935,9 +1174,10 @@ export function PlayerProvider({ children }) {
     };
 
     const onTimeUpdate = () => {
-      if (audio.currentTime !== undefined) {
-        setCurrentTime(audio.currentTime);
-        currentTimeRef.current = audio.currentTime;
+      const curPos = audio.currentTime;
+      if (curPos !== undefined && Number.isFinite(curPos)) {
+        setCurrentTime(curPos);
+        currentTimeRef.current = curPos;
       }
       const liveDur = (audio.duration && !isNaN(audio.duration) && audio.duration > 0)
         ? audio.duration
@@ -946,18 +1186,40 @@ export function PlayerProvider({ children }) {
         setDuration(audio.duration);
         durationRef.current = audio.duration;
       }
+
       const now = Date.now();
-      if (now - lastPositionSyncAtRef.current >= 1000 && audio.currentTime !== undefined) {
+      if (now - lastPositionSyncAtRef.current >= 1000 && curPos !== undefined) {
         lastPositionSyncAtRef.current = now;
-        syncMediaSessionPosition(audio.currentTime, liveDur, playbackRateRef.current);
+        syncMediaSessionPosition(curPos, liveDur, playbackRateRef.current);
       }
-      if (now - lastSessionSaveAtRef.current >= 1500 && currentTrackRef.current) {
+
+      // Throttle localStorage persistence during steady playback to avoid main-thread JSON thrashing
+      if (now - lastSessionSaveAtRef.current >= SESSION_SAVE_THROTTLE_MS && currentTrackRef.current) {
         lastSessionSaveAtRef.current = now;
-        persistLastSession({ currentTime: audio.currentTime });
+        persistLastSession({ currentTime: curPos });
+      }
+
+      // Pre-cache current track once played steadily (>3s), and pre-cache next track near end (<=22s left) for instant lockscreen transition
+      const curTrack = currentTrackRef.current;
+      if (curPos > 3 && curTrack?.audioUrl) {
+        requestSwAudioPrecache(curTrack.audioUrl);
+      }
+      if (liveDur > 0 && curPos > 0 && (liveDur - curPos <= 22 || curPos / liveDur >= 0.75)) {
+        const curQ = queueRef.current || [];
+        const nextIdx = currentIndexRef.current + 1;
+        const nextCandidate = nextIdx < curQ.length
+          ? curQ[nextIdx]
+          : (repeatModeRef.current === 'all' ? curQ[0] : null);
+        if (nextCandidate?.audioUrl && !badUrlsRef.current.has(nextCandidate.audioUrl)) {
+          requestSwAudioPrecache(nextCandidate.audioUrl);
+        }
       }
     };
 
     const onLoadedMetadata = () => {
+      if (playbackRateRef.current && audio.playbackRate !== playbackRateRef.current) {
+        audio.playbackRate = playbackRateRef.current;
+      }
       if (audio.duration && !isNaN(audio.duration) && audio.duration > 0) {
         setDuration(audio.duration);
         durationRef.current = audio.duration;
@@ -978,7 +1240,8 @@ export function PlayerProvider({ children }) {
 
     const onWaiting = () => setIsBuffering(true);
     const onPlaying = () => {
-      isSwitchingTrackRef.current = false;
+      clearSwitchGuard();
+      consecutiveErrorCountRef.current = 0;
       setIsBuffering(false);
       setIsPlaying(true);
       isPlayingRef.current = true;
@@ -997,7 +1260,7 @@ export function PlayerProvider({ children }) {
 
     const onEnded = () => {
       if (sleepTimerRef.current === 'end') {
-        isSwitchingTrackRef.current = false;
+        clearSwitchGuard();
         setIsPlaying(false);
         isPlayingRef.current = false;
         if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
@@ -1014,19 +1277,64 @@ export function PlayerProvider({ children }) {
       handleNextTrack({ fromEnded: true });
     };
 
-    const onError = () => {
-      // Mark failed stream & recover smoothly without skipping intentional switch
+    const onError = async () => {
       const reqSnapshot = playRequestIdRef.current;
-      if (audio.src) {
-        badUrlsRef.current.add(audio.src);
-      }
+      const failedSrc = audio.src;
+      clearSwitchGuard();
       setIsBuffering(false);
 
-      setTimeout(() => {
-        if (playRequestIdRef.current === reqSnapshot) {
-          handleNextTrack();
+      const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (!isOffline && failedSrc) {
+        addToBoundedSet(badUrlsRef, failedSrc, MAX_BAD_URLS);
+      }
+
+      consecutiveErrorCountRef.current += 1;
+
+      if (isOffline && consecutiveErrorCountRef.current <= 2) {
+        const offlineHit = await findOfflineCachedTrack(failedSrc);
+        if (playRequestIdRef.current !== reqSnapshot) return;
+        if (offlineHit?.track) {
+          if (offlineHit.qIdx !== -1) {
+            playTrack(offlineHit.track, null, { fromQueue: true, queueIndex: offlineHit.qIdx });
+          } else {
+            playTrack(offlineHit.track);
+          }
+          showToast(`Offline mode: Playing cached "${offlineHit.track.title}"`);
+          return;
         }
-      }, 700);
+      }
+
+      if (isOffline) {
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+        if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+          try {
+            navigator.mediaSession.playbackState = 'paused';
+          } catch {
+            // ignore
+          }
+        }
+        showToast('Network unavailable — connect to stream or play cached songs');
+        return;
+      }
+
+      if (consecutiveErrorCountRef.current >= 3) {
+        setIsPlaying(false);
+        isPlayingRef.current = false;
+        if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+          try {
+            navigator.mediaSession.playbackState = 'paused';
+          } catch {
+            // ignore
+          }
+        }
+        showToast('Playback interrupted — tap Play to retry');
+        return;
+      }
+
+      if (playRequestIdRef.current === reqSnapshot) {
+        handleNextTrack();
+      }
     };
 
     audio.addEventListener('play', onPlay);
@@ -1038,22 +1346,29 @@ export function PlayerProvider({ children }) {
     audio.addEventListener('ended', onEnded);
     audio.addEventListener('error', onError);
 
+    const mediaActions = [
+      ['play', resumePlayback],
+      ['pause', pausePlayback],
+      ['stop', stopPlayback],
+      ['previoustrack', handlePrevTrack],
+      ['nexttrack', () => handleNextTrack()],
+      ['seekforward', seekForward10],
+      ['seekbackward', seekBackward10],
+      ['seekto', (details) => {
+        if (details && typeof details.seekTime === 'number') {
+          seekTo(details.seekTime);
+        }
+      }]
+    ];
+
     if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
-      try {
-        navigator.mediaSession.setActionHandler('play', resumePlayback);
-        navigator.mediaSession.setActionHandler('pause', pausePlayback);
-        navigator.mediaSession.setActionHandler('previoustrack', handlePrevTrack);
-        navigator.mediaSession.setActionHandler('nexttrack', () => handleNextTrack());
-        navigator.mediaSession.setActionHandler('seekforward', seekForward10);
-        navigator.mediaSession.setActionHandler('seekbackward', seekBackward10);
-        navigator.mediaSession.setActionHandler('seekto', (details) => {
-          if (details && typeof details.seekTime === 'number') {
-            seekTo(details.seekTime);
-          }
-        });
-      } catch {
-        // ignore unsupported handlers
-      }
+      mediaActions.forEach(([action, handler]) => {
+        try {
+          navigator.mediaSession.setActionHandler(action, handler);
+        } catch {
+          // ignore unsupported handlers
+        }
+      });
     }
 
     return () => {
@@ -1065,10 +1380,39 @@ export function PlayerProvider({ children }) {
       audio.removeEventListener('playing', onPlaying);
       audio.removeEventListener('ended', onEnded);
       audio.removeEventListener('error', onError);
-    };
-  }, [handleNextTrack, handlePrevTrack, pausePlayback, persistLastSession, resumePlayback, seekBackward10, seekForward10, seekTo, syncMediaSessionPosition]);
 
-  // Global Keyboard Shortcuts (mounted cleanly without tearing down every 250ms)
+      if (typeof window !== 'undefined' && 'mediaSession' in navigator) {
+        mediaActions.forEach(([action]) => {
+          try {
+            navigator.mediaSession.setActionHandler(action, null);
+          } catch {
+            // ignore
+          }
+        });
+      }
+    };
+  }, [clearSwitchGuard, handleNextTrack, handlePrevTrack, pausePlayback, persistLastSession, playTrack, requestSwAudioPrecache, resumePlayback, seekBackward10, seekForward10, seekTo, showToast, stopPlayback, syncMediaSessionPosition]);
+
+  // Network Online/Offline recovery + cleanup on unmount
+  useEffect(() => {
+    const onOnline = () => {
+      badUrlsRef.current.clear();
+      consecutiveErrorCountRef.current = 0;
+      showToast('Back online — high-speed 320kbps streaming ready');
+    };
+    const onOffline = () => {
+      showToast('Offline mode — cached songs remain playable');
+    };
+
+    window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
+    };
+  }, [showToast]);
+
+  // Global Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e) => {
       if (['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
@@ -1110,12 +1454,33 @@ export function PlayerProvider({ children }) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [seekTo, setVolumeLevel, toggleLike, toggleMute, togglePlay]);
 
-  // Save exact playback state before tab close / background / reload
+  // Save exact playback state across tab hide / activity recreation / foreground return + release timers on unmount
   useEffect(() => {
+    const audioInstance = audioRef.current;
     const saveNow = () => persistLastSession();
     const onVisibility = () => {
-      if (document.visibilityState === 'hidden') persistLastSession();
+      if (document.visibilityState === 'hidden') {
+        persistLastSession();
+      } else if (document.visibilityState === 'visible') {
+        const audio = audioInstance;
+        const track = currentTrackRef.current;
+        if (audio && track) {
+          const livePaused = audio.paused;
+          setIsPlaying(!livePaused);
+          isPlayingRef.current = !livePaused;
+          if (!isNaN(audio.currentTime)) {
+            setCurrentTime(audio.currentTime);
+            currentTimeRef.current = audio.currentTime;
+          }
+          syncMediaSessionMetadata(track, livePaused ? 'paused' : 'playing');
+          const liveDur = (audio.duration && Number.isFinite(audio.duration) && audio.duration > 0)
+            ? audio.duration
+            : durationRef.current;
+          syncMediaSessionPosition(audio.currentTime || 0, liveDur, playbackRateRef.current);
+        }
+      }
     };
+
     window.addEventListener('beforeunload', saveNow);
     window.addEventListener('pagehide', saveNow);
     document.addEventListener('visibilitychange', onVisibility);
@@ -1125,55 +1490,85 @@ export function PlayerProvider({ children }) {
       document.removeEventListener('visibilitychange', onVisibility);
       if (sleepTimerIntervalRef.current) clearInterval(sleepTimerIntervalRef.current);
       if (toastTimeoutRef.current) clearTimeout(toastTimeoutRef.current);
+      if (switchGuardTimerRef.current) clearTimeout(switchGuardTimerRef.current);
+      if (audioPrefetchTimerRef.current) clearTimeout(audioPrefetchTimerRef.current);
+      if (audioPrefetchAbortRef.current) audioPrefetchAbortRef.current.abort();
+      if (searchAbortRef.current) searchAbortRef.current.abort();
+      if (audioInstance) {
+        audioInstance.pause();
+      }
     };
-  }, [persistLastSession]);
+  }, [persistLastSession, syncMediaSessionMetadata, syncMediaSessionPosition]);
 
   const addToQueue = useCallback((track) => {
     if (!track) return;
     const flagged = { ...track, _userQueued: true };
     setQueue(prev => {
-      // Avoid putting exact duplicate adjacent/already upcoming
-      const ahead = prev.slice(currentIndexRef.current + 1);
-      if (ahead.some(t => t.id === track.id)) {
+      const curIdx = currentIndexRef.current;
+      const ahead = prev.slice(curIdx + 1);
+      if (isTrackAlreadyInQueue(ahead, track)) {
         return prev;
       }
       const next = [...prev, flagged];
       queueRef.current = next;
+      persistLastSession({ queue: next, currentIndex: curIdx });
       return next;
     });
     showToast(`Added "${track.title}" to queue`);
-  }, [showToast]);
+  }, [persistLastSession, showToast]);
 
   const playNextInQueue = useCallback((track) => {
     if (!track) return;
     const flagged = { ...track, _userQueued: true };
     setQueue(prev => {
-      const insertPos = currentIndexRef.current + 1;
+      const curIdx = currentIndexRef.current;
+      const insertPos = curIdx + 1;
       const before = prev.slice(0, insertPos);
-      // Remove if it appeared later in upcoming tail so it cleanly moves up
-      const after = prev.slice(insertPos).filter(t => t.id !== track.id);
+      const trackCanon = getCanonicalTitle(track.title);
+      const after = prev.slice(insertPos).filter(
+        t => t.id !== track.id && (!trackCanon || getCanonicalTitle(t.title) !== trackCanon)
+      );
       const next = [...before, flagged, ...after];
       queueRef.current = next;
+      visitedShuffleIndicesRef.current.delete(insertPos);
+      scheduleAdjacentAudioPrefetch(next, curIdx);
+      persistLastSession({ queue: next, currentIndex: curIdx });
       return next;
     });
     showToast(`Playing "${track.title}" next`);
-  }, [showToast]);
+  }, [persistLastSession, scheduleAdjacentAudioPrefetch, showToast]);
 
   const removeFromQueue = useCallback((idx) => {
     const curIdx = currentIndexRef.current;
     if (idx === curIdx || idx < 0 || idx >= queueRef.current.length) return;
+    const nextIdx = idx < curIdx ? curIdx - 1 : curIdx;
+
     setQueue(prev => {
       if (idx < 0 || idx >= prev.length) return prev;
       const copy = [...prev];
       copy.splice(idx, 1);
+      queueRef.current = copy;
+
+      // Re-index shuffle visited & back stack cleanly when an entry shifts
+      const remappedVisited = new Set();
+      visitedShuffleIndicesRef.current.forEach(v => {
+        if (v < idx) remappedVisited.add(v);
+        else if (v > idx) remappedVisited.add(v - 1);
+      });
+      visitedShuffleIndicesRef.current = remappedVisited;
+      shuffleNavHistoryRef.current = shuffleNavHistoryRef.current
+        .filter(h => h !== idx)
+        .map(h => (h > idx ? h - 1 : h));
+
+      persistLastSession({ queue: copy, currentIndex: nextIdx });
       return copy;
     });
+
     if (idx < curIdx) {
-      const shifted = curIdx - 1;
-      setCurrentIndex(shifted);
-      currentIndexRef.current = shifted;
+      setCurrentIndex(nextIdx);
+      currentIndexRef.current = nextIdx;
     }
-  }, []);
+  }, [persistLastSession]);
 
   // Custom Playlist Operations
   const createPlaylist = useCallback((name) => {
@@ -1245,6 +1640,11 @@ export function PlayerProvider({ children }) {
 
   const handleSearch = useCallback(async (query, autoPlayTop = false) => {
     const reqId = ++searchRequestIdRef.current;
+    if (searchAbortRef.current) {
+      searchAbortRef.current.abort();
+      searchAbortRef.current = null;
+    }
+
     setSearchQuery(query);
     if (!query || !query.trim()) {
       setIsSearching(false);
@@ -1258,9 +1658,12 @@ export function PlayerProvider({ children }) {
       return;
     }
 
+    const controller = new AbortController();
+    searchAbortRef.current = controller;
     setIsSearching(true);
-    const results = await searchMusic(query);
-    if (searchRequestIdRef.current !== reqId) return;
+
+    const results = await searchMusic(query, { signal: controller.signal });
+    if (searchRequestIdRef.current !== reqId || controller.signal.aborted || !results) return;
     setSearchResults(results);
     setIsSearching(false);
 
@@ -1279,85 +1682,157 @@ export function PlayerProvider({ children }) {
     showToast('Listening history cleared');
   }, [showToast]);
 
-  return (
-    <PlayerContext.Provider
-      value={{
-        audioRef,
-        currentTrack,
-        isPlaying,
-        isBuffering,
-        currentTime,
-        duration,
-        volume,
-        isMuted,
-        playbackRate,
-        audioQuality,
-        sleepTimer,
-        playerMediaMode,
-        isFullSongEngine,
-        queue,
-        queueSource,
-        isPlaylistQueue,
-        history,
-        currentIndex,
-        isShuffle,
-        repeatMode,
-        likedTracks,
-        likedTrackIds,
-        userPlaylists,
-        isExpandedPlayerOpen,
-        expandedTab,
-        toastMessage,
-        searchQuery,
-        isSearching,
-        searchResults,
-        activeFilter,
-        relatedData,
-        isAutoplay,
+  const setIsShuffle = useCallback((val) => {
+    setIsShuffleState(val);
+    isShuffleRef.current = val;
+    if (val) {
+      visitedShuffleIndicesRef.current = new Set([currentIndexRef.current]);
+      shuffleNavHistoryRef.current = [];
+    } else {
+      shuffleNavHistoryRef.current = [];
+    }
+    persistLastSession({ isShuffle: val });
+    showToast(val ? 'Shuffle enabled (Zero-repeat smart shuffle)' : 'Shuffle turned off');
+  }, [persistLastSession, showToast]);
 
-        playTrack,
-        startRadio,
-        refreshRelatedQueue,
-        togglePlay,
-        handleNextTrack,
-        handlePrevTrack,
-        seekTo,
-        seekForward10,
-        seekBackward10,
-        setVolumeLevel,
-        toggleMute,
-        toggleLike,
-        setPlaybackRate,
-        setAudioQuality,
-        setTimerMinutes,
-        setIsAutoplay,
-        addToQueue,
-        playNextInQueue,
-        removeFromQueue,
-        createPlaylist,
-        addTrackToPlaylist,
-        removeTrackFromPlaylist,
-        deletePlaylist,
-        clearHistory,
-        showToast,
-        setIsShuffle: (val) => {
-          setIsShuffle(val);
-          isShuffleRef.current = val;
-          showToast(val ? 'Shuffle enabled (Zero-repeat smart shuffle)' : 'Shuffle turned off');
-        },
-        setRepeatMode: (mode) => {
-          setRepeatMode(mode);
-          repeatModeRef.current = mode;
-          const label = mode === 'one' ? 'Repeat: Current Song' : mode === 'all' ? 'Repeat: Queue' : 'Repeat: Off';
-          showToast(label);
-        },
-        setPlayerMediaMode,
-        setIsExpandedPlayerOpen,
-        setExpandedTab,
-        handleSearch,
-        setActiveFilter
-      }}
-    >
+  const setRepeatMode = useCallback((mode) => {
+    setRepeatModeState(mode);
+    repeatModeRef.current = mode;
+    persistLastSession({ repeatMode: mode });
+    const label = mode === 'one' ? 'Repeat: Current Song' : mode === 'all' ? 'Repeat: Queue' : 'Repeat: Off';
+    showToast(label);
+  }, [persistLastSession, showToast]);
+
+  const contextValue = useMemo(() => ({
+    audioRef,
+    currentTrack,
+    isPlaying,
+    isBuffering,
+    currentTime,
+    duration,
+    volume,
+    isMuted,
+    playbackRate,
+    audioQuality,
+    sleepTimer,
+    playerMediaMode,
+    isFullSongEngine,
+    queue,
+    queueSource,
+    isPlaylistQueue,
+    history,
+    currentIndex,
+    isShuffle,
+    repeatMode,
+    likedTracks,
+    likedTrackIds,
+    userPlaylists,
+    isExpandedPlayerOpen,
+    expandedTab,
+    toastMessage,
+    searchQuery,
+    isSearching,
+    searchResults,
+    activeFilter,
+    relatedData,
+    isAutoplay,
+
+    playTrack,
+    startRadio,
+    refreshRelatedQueue,
+    togglePlay,
+    handleNextTrack,
+    handlePrevTrack,
+    seekTo,
+    seekForward10,
+    seekBackward10,
+    setVolumeLevel,
+    toggleMute,
+    toggleLike,
+    setPlaybackRate,
+    setAudioQuality,
+    setTimerMinutes,
+    setIsAutoplay,
+    addToQueue,
+    playNextInQueue,
+    removeFromQueue,
+    createPlaylist,
+    addTrackToPlaylist,
+    removeTrackFromPlaylist,
+    deletePlaylist,
+    clearHistory,
+    showToast,
+    setIsShuffle,
+    setRepeatMode,
+    setPlayerMediaMode,
+    setIsExpandedPlayerOpen,
+    setExpandedTab,
+    handleSearch,
+    setActiveFilter
+  }), [
+    activeFilter,
+    addToQueue,
+    addTrackToPlaylist,
+    audioQuality,
+    clearHistory,
+    createPlaylist,
+    currentIndex,
+    currentTime,
+    currentTrack,
+    deletePlaylist,
+    duration,
+    expandedTab,
+    handleNextTrack,
+    handlePrevTrack,
+    handleSearch,
+    history,
+    isAutoplay,
+    isBuffering,
+    isExpandedPlayerOpen,
+    isFullSongEngine,
+    isMuted,
+    isPlaying,
+    isPlaylistQueue,
+    isShuffle,
+    likedTrackIds,
+    likedTracks,
+    playNextInQueue,
+    playTrack,
+    playbackRate,
+    playerMediaMode,
+    queue,
+    queueSource,
+    refreshRelatedQueue,
+    relatedData,
+    removeFromQueue,
+    removeTrackFromPlaylist,
+    repeatMode,
+    searchQuery,
+    searchResults,
+    isSearching,
+    seekBackward10,
+    seekForward10,
+    seekTo,
+    setAudioQuality,
+    setIsAutoplay,
+    setIsShuffle,
+    setPlaybackRate,
+    setRepeatMode,
+    setTimerMinutes,
+    setVolumeLevel,
+    showToast,
+    sleepTimer,
+    startRadio,
+    toastMessage,
+    toggleLike,
+    toggleMute,
+    togglePlay,
+    userPlaylists,
+    volume
+  ]);
+
+  return (
+    <PlayerContext.Provider value={contextValue}>
       {children}
     </PlayerContext.Provider>
   );

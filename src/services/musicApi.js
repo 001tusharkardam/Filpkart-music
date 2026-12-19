@@ -303,9 +303,14 @@ function parseSaavnTrack(item, idx = 0, idPrefix = 'saavn') {
   };
 }
 
-async function fetchJsonWithTimeout(url, timeoutMs = 6000) {
+async function fetchJsonWithTimeout(url, timeoutMs = 6000, externalSignal = null) {
+  if (externalSignal?.aborted) return null;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
   try {
     const res = await fetch(url, { signal: controller.signal });
     clearTimeout(timer);
@@ -314,10 +319,15 @@ async function fetchJsonWithTimeout(url, timeoutMs = 6000) {
   } catch {
     clearTimeout(timer);
     return null;
+  } finally {
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 }
 
-export async function searchMusic(query) {
+export async function searchMusic(query, options = {}) {
+  const { signal = null } = options;
   if (!query || !query.trim()) {
     return {
       topResult: null,
@@ -333,7 +343,8 @@ export async function searchMusic(query) {
   // Try 1: High-fidelity JioSaavn v4 Full-Length Studio Audio Engine
   try {
     const saavnUrl = `/api/saavn/api.php?__call=search.getResults&_format=json&n=30&p=1&_marker=0&ctx=web6dot0&api_version=4&q=${encodeURIComponent(cleanQuery)}`;
-    const saavnData = await fetchJsonWithTimeout(saavnUrl, 6000);
+    const saavnData = await fetchJsonWithTimeout(saavnUrl, 6000, signal);
+    if (signal?.aborted) return null;
     const rawResults = saavnData?.results || [];
 
     if (rawResults.length > 0) {
@@ -360,8 +371,10 @@ export async function searchMusic(query) {
 
   // Try 2: Official iTunes Search Engine fallback
   try {
+    if (signal?.aborted) return null;
     const url = `https://itunes.apple.com/search?term=${encodeURIComponent(cleanQuery)}&media=music&entity=song&limit=35`;
-    const data = await fetchJsonWithTimeout(url, 6000);
+    const data = await fetchJsonWithTimeout(url, 6000, signal);
+    if (signal?.aborted) return null;
     let apiSongs = [];
 
     if (data?.results?.length > 0) {
@@ -606,8 +619,9 @@ function getSimilarArtists(artistName) {
 // Dynamic Song-Specific Related Tracks & Radio Engine
 // Prioritizes collaborative filtering (reco.getreco + webradio station), then singer catalog, then local vibe fallback,
 // ALWAYS strictly deduplicating & excluding already played tracks.
-export async function fetchRelatedMusic(track, excludeSet = new Set()) {
-  if (!track) return null;
+export async function fetchRelatedMusic(track, excludeSet = new Set(), options = {}) {
+  const { signal = null } = options;
+  if (!track || signal?.aborted) return null;
   const mainArtist = getPrimaryArtist(track);
 
   const combinedExclude = new Set(excludeSet);
@@ -627,8 +641,10 @@ export async function fetchRelatedMusic(track, excludeSet = new Set()) {
       const cleanTitle = track.title.replace(/\([^)]*\)/g, '').trim();
       const lookup = await fetchJsonWithTimeout(
         `/api/saavn/api.php?__call=search.getResults&_format=json&n=3&p=1&_marker=0&ctx=web6dot0&api_version=4&q=${encodeURIComponent(`${cleanTitle} ${mainArtist}`)}`,
-        4500
+        4500,
+        signal
       );
+      if (signal?.aborted) return null;
       if (lookup?.results?.[0]) {
         pid = lookup.results[0].id;
         lang = lang || lookup.results[0].language || 'hindi';
@@ -649,12 +665,14 @@ export async function fetchRelatedMusic(track, excludeSet = new Set()) {
       requests.push(
         fetchJsonWithTimeout(
           `/api/saavn/api.php?__call=webradio.createEntityStation&entity_id=${encodeURIComponent(JSON.stringify([pid]))}&entity_type=queue&api_version=4&_format=json&_marker=0&ctx=android`,
-          4500
+          4500,
+          signal
         ).then(async (station) => {
-          if (station?.stationid) {
+          if (station?.stationid && !signal?.aborted) {
             return fetchJsonWithTimeout(
               `/api/saavn/api.php?__call=webradio.getSong&stationid=${encodeURIComponent(station.stationid)}&k=20&next=1&api_version=4&_format=json&_marker=0&ctx=android`,
-              4500
+              4500,
+              signal
             );
           }
           return null;
@@ -664,7 +682,8 @@ export async function fetchRelatedMusic(track, excludeSet = new Set()) {
       requests.push(
         fetchJsonWithTimeout(
           `/api/saavn/api.php?__call=reco.getreco&pid=${encodeURIComponent(pid)}&language=${encodeURIComponent(lang)}&api_version=4&_format=json&_marker=0&ctx=android`,
-          5000
+          5000,
+          signal
         )
       );
     } else {
@@ -675,11 +694,13 @@ export async function fetchRelatedMusic(track, excludeSet = new Set()) {
     requests.push(
       fetchJsonWithTimeout(
         `/api/saavn/api.php?__call=search.getResults&_format=json&n=16&p=1&_marker=0&ctx=web6dot0&api_version=4&q=${encodeURIComponent(mainArtist)}`,
-        5000
+        5000,
+        signal
       )
     );
 
     const [radioRes, recoRes, artistRes] = await Promise.all(requests);
+    if (signal?.aborted) return null;
 
     // Parse webradio tracks FIRST (cleanest mood/era-matched studio songs)
     const recoItems = [];

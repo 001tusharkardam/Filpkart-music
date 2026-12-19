@@ -1,6 +1,93 @@
-const CACHE_NAME = 'flipkart-music-v2';
+const CACHE_NAME = 'flipkart-music-v3';
 const IMAGE_CACHE = 'flipkart-music-art-v1';
-const STATIC_ASSETS = ['/', '/index.html', '/manifest.json'];
+const AUDIO_CACHE = 'flipkart-music-audio-v1';
+const MAX_AUDIO_CACHE = 12;
+const MAX_IMAGE_CACHE = 80;
+const STATIC_ASSETS = ['/', '/index.html', '/manifest.json', '/icon-192.png', '/icon-512.png'];
+
+const pendingAudioFetches = new Set();
+
+async function enforceCacheLimit(cacheName, maxEntries) {
+  try {
+    const cache = await caches.open(cacheName);
+    const keys = await cache.keys();
+    if (keys.length >= maxEntries) {
+      const removeCount = keys.length - maxEntries + 1;
+      for (let i = 0; i < removeCount; i++) {
+        await cache.delete(keys[i]);
+      }
+    }
+  } catch {
+    // ignore storage eviction error
+  }
+}
+
+async function serveAudioWithRange(request, cachedResponse) {
+  const blob = await cachedResponse.blob();
+  const total = blob.size;
+  const contentType = cachedResponse.headers.get('Content-Type') || 'audio/mp4';
+  const rangeHeader = request.headers.get('range');
+
+  if (!rangeHeader) {
+    return new Response(blob, {
+      status: 200,
+      statusText: 'OK',
+      headers: {
+        'Content-Type': contentType,
+        'Content-Length': String(total),
+        'Accept-Ranges': 'bytes'
+      }
+    });
+  }
+
+  const match = /bytes=(\d+)-(\d*)/.exec(rangeHeader);
+  if (!match) {
+    return new Response(blob, { status: 200, headers: { 'Content-Type': contentType, 'Accept-Ranges': 'bytes' } });
+  }
+
+  const start = Number(match[1]);
+  const end = match[2] ? Math.min(total - 1, Number(match[2])) : total - 1;
+
+  if (Number.isNaN(start) || start < 0 || start >= total || end < start) {
+    return new Response(null, {
+      status: 416,
+      statusText: 'Range Not Satisfiable',
+      headers: { 'Content-Range': `bytes */${total}` }
+    });
+  }
+
+  const sliced = blob.slice(start, end + 1, contentType);
+  return new Response(sliced, {
+    status: 206,
+    statusText: 'Partial Content',
+    headers: {
+      'Content-Type': contentType,
+      'Content-Range': `bytes ${start}-${end}/${total}`,
+      'Content-Length': String(sliced.size),
+      'Accept-Ranges': 'bytes'
+    }
+  });
+}
+
+async function precacheAudioUrl(url) {
+  if (!url || pendingAudioFetches.has(url)) return;
+  pendingAudioFetches.add(url);
+  try {
+    const cache = await caches.open(AUDIO_CACHE);
+    const existing = await cache.match(url);
+    if (existing) return;
+
+    const resp = await fetch(url, { mode: 'cors' });
+    if (resp && resp.ok && resp.status === 200) {
+      await enforceCacheLimit(AUDIO_CACHE, MAX_AUDIO_CACHE);
+      await cache.put(url, resp);
+    }
+  } catch {
+    // ignore background precache failures on slow/offline links
+  } finally {
+    pendingAudioFetches.delete(url);
+  }
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -10,7 +97,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const allowed = new Set([CACHE_NAME, IMAGE_CACHE]);
+  const allowed = new Set([CACHE_NAME, IMAGE_CACHE, AUDIO_CACHE]);
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => !allowed.has(k)).map((k) => caches.delete(k)))
@@ -19,13 +106,16 @@ self.addEventListener('activate', (event) => {
   self.clients.claim();
 });
 
+self.addEventListener('message', (event) => {
+  const data = event.data;
+  if (!data || !data.type) return;
+  if (data.type === 'PRECACHE_AUDIO' && typeof data.url === 'string') {
+    event.waitUntil(precacheAudioUrl(data.url));
+  }
+});
+
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-
-  // Never intercept HTTP Range requests or audio streams so native seek/background playback stays smooth
-  if (event.request.headers.has('range') || event.request.destination === 'audio') {
-    return;
-  }
 
   let url;
   try {
@@ -34,14 +124,40 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Bypass API calls and streaming audio CDN hosts
+  // Bypass live search / metadata / lyrics API calls
   if (
     url.pathname.startsWith('/api/') ||
-    url.hostname.includes('aac.saavncdn.com') ||
     url.hostname.includes('lrclib.net') ||
-    url.hostname.includes('itunes.apple.com') ||
-    /\.(mp4|m4a|mp3|aac|webm)$/i.test(url.pathname)
+    url.hostname.includes('itunes.apple.com')
   ) {
+    return;
+  }
+
+  const isAudioRequest =
+    event.request.destination === 'audio' ||
+    url.hostname.includes('aac.saavncdn.com') ||
+    /\.(mp4|m4a|mp3|aac|webm)$/i.test(url.pathname);
+
+  // Audio playback requests: serve instantly with 206 byte ranges if cached offline, otherwise stream directly from network
+  if (isAudioRequest) {
+    if (event.request.headers.has('range') || event.request.destination === 'audio') {
+      event.respondWith(
+        caches.open(AUDIO_CACHE)
+          .then(async (cache) => {
+            const cached = await cache.match(url.href);
+            if (cached) {
+              return serveAudioWithRange(event.request, cached);
+            }
+            return fetch(event.request);
+          })
+          .catch(() => fetch(event.request))
+      );
+    }
+    return;
+  }
+
+  // Never intercept arbitrary non-audio Range requests
+  if (event.request.headers.has('range')) {
     return;
   }
 
@@ -49,7 +165,8 @@ self.addEventListener('fetch', (event) => {
   const isArtwork =
     event.request.destination === 'image' ||
     url.hostname.includes('saavncdn.com') ||
-    url.hostname.includes('mzstatic.com');
+    url.hostname.includes('mzstatic.com') ||
+    url.hostname.includes('dzcdn.net');
 
   if (isArtwork) {
     event.respondWith(
@@ -58,7 +175,9 @@ self.addEventListener('fetch', (event) => {
           const networkFetch = fetch(event.request)
             .then((resp) => {
               if (resp && (resp.ok || resp.type === 'opaque')) {
-                cache.put(event.request, resp.clone()).catch(() => {});
+                enforceCacheLimit(IMAGE_CACHE, MAX_IMAGE_CACHE).then(() => {
+                  cache.put(event.request, resp.clone()).catch(() => {});
+                });
               }
               return resp;
             })
